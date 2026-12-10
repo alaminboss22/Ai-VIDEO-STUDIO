@@ -1,57 +1,74 @@
-"""Google Gemini API Veo video generation adapter (fixed host, async operation polling)."""
+"""Google Gemini Interactions API image-to-video adapter (fixed host, async polling)."""
 import base64
+import binascii
+import json
 import re
 import time
-from urllib.parse import urlparse
+from urllib.parse import quote
 
 import httpx
 
-TIMEOUT = httpx.Timeout(90.0, connect=10.0)
-MAX_VIDEO_BYTES = 100 * 1024 * 1024
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta"
+MAX_VIDEO_BYTES = 100 * 1024 * 1024
+MAX_INTERACTION_BYTES = 140 * 1024 * 1024
+TIMEOUT = httpx.Timeout(180.0, connect=10.0)
 
 
 class VideoProviderError(Exception):
     pass
 
 
-def _json(response, label):
+def _interaction_id(data):
+    value = data.get("id")
+    if not isinstance(value, str) or not re.fullmatch(r"v1_[A-Za-z0-9_-]{8,300}", value):
+        raise VideoProviderError("Google returned an invalid video interaction identifier.")
+    return value
+
+
+def _decode_video(interaction):
+    for step in interaction.get("steps") or []:
+        if step.get("type") != "model_output":
+            continue
+        for item in step.get("content") or []:
+            if item.get("type") != "video":
+                continue
+            encoded = item.get("data")
+            if not isinstance(encoded, str) or not encoded:
+                continue
+            try:
+                raw = base64.b64decode(encoded, validate=True)
+            except (ValueError, binascii.Error) as exc:
+                raise VideoProviderError("Google returned invalid encoded video data.") from exc
+            if not raw or len(raw) > MAX_VIDEO_BYTES:
+                raise VideoProviderError("Generated video is empty or exceeds the 100 MB limit.")
+            if len(raw) < 12 or raw[4:8] != b"ftyp":
+                raise VideoProviderError("Google returned data that is not an MP4 video.")
+            return raw
+    raise VideoProviderError("Google completed the interaction without an inline video output.")
+
+
+def _bounded_json(response, label):
     if response.status_code >= 400:
-        raise VideoProviderError(f"{label} rejected the configured video model or request.")
+        raise VideoProviderError(f"{label} rejected the configured model or request.")
+    length = response.headers.get("content-length")
+    if length and int(length) > MAX_INTERACTION_BYTES:
+        raise VideoProviderError("Google video response exceeded the configured size limit.")
+    chunks = bytearray()
+    for chunk in response.iter_bytes(1024 * 1024):
+        chunks.extend(chunk)
+        if len(chunks) > MAX_INTERACTION_BYTES:
+            raise VideoProviderError("Google video response exceeded the configured size limit.")
     try:
-        return response.json()
-    except ValueError as exc:
+        return json.loads(chunks)
+    except (ValueError, TypeError) as exc:
         raise VideoProviderError(f"{label} returned an invalid response.") from exc
 
 
-def _operation_name(data):
-    name = data.get("name")
-    if not isinstance(name, str) or not re.fullmatch(r"operations/[A-Za-z0-9._-]+", name):
-        raise VideoProviderError("Video provider returned an invalid operation identifier.")
-    return name
-
-
-def _video_uri(operation):
-    response = operation.get("response") or {}
-    samples = (response.get("generateVideoResponse") or {}).get("generatedSamples") or []
-    if not samples:
-        samples = response.get("generatedVideos") or []
-    try:
-        uri = samples[0]["video"]["uri"]
-    except (KeyError, IndexError, TypeError) as exc:
-        raise VideoProviderError("Video provider completed without a downloadable video.") from exc
-    parsed = urlparse(uri)
-    if (parsed.scheme != "https" or parsed.hostname != "generativelanguage.googleapis.com"
-            or parsed.port not in (None, 443) or parsed.username or parsed.password):
-        raise VideoProviderError("Video provider returned an unsupported video location.")
-    return uri
-
-
 def generate_video(api_key: str, model: str, prompt: str, image_bytes: bytes,
-                   image_mime: str, aspect_ratio: str = "9:16", duration_seconds: int = 8):
-    """Submit image-to-video, poll the provider operation, then download bounded MP4 bytes."""
-    if not re.fullmatch(r"veo-[A-Za-z0-9._-]{1,100}", model):
-        raise VideoProviderError("Use a supported Google Veo model identifier (veo-*).")
+                   image_mime: str, aspect_ratio: str = "9:16", duration_seconds: int = 6):
+    """Submit image-to-video to Gemini Omni and poll until an inline MP4 is ready."""
+    if model != "gemini-omni-1.2-flash":
+        raise VideoProviderError("Use the supported Gemini video model gemini-omni-1.2-flash.")
     if not prompt or len(prompt) > 6000:
         raise VideoProviderError("Video prompt must contain 1 to 6000 characters.")
     if image_mime not in {"image/png", "image/jpeg", "image/webp"}:
@@ -60,61 +77,49 @@ def generate_video(api_key: str, model: str, prompt: str, image_bytes: bytes,
         raise VideoProviderError("Scene reference image is empty or exceeds 10 MB.")
     if aspect_ratio not in {"9:16", "16:9"}:
         aspect_ratio = "9:16"
-    duration_seconds = max(5, min(8, int(duration_seconds)))
-    endpoint = f"{API_ROOT}/models/{model}:predictLongRunning"
+    duration_seconds = max(3, min(15, int(duration_seconds)))
     body = {
-        "instances": [{
-            "prompt": prompt,
-            "image": {
-                "bytesBase64Encoded": base64.b64encode(image_bytes).decode("ascii"),
-                "mimeType": image_mime,
-            },
-        }],
-        "parameters": {
-            "aspectRatio": aspect_ratio,
-            "durationSeconds": duration_seconds,
-            "sampleCount": 1,
-            "resolution": "720p",
+        "model": model,
+        "input": [
+            {"type": "image", "data": base64.b64encode(image_bytes).decode("ascii"),
+             "mime_type": image_mime},
+            {"type": "text", "text": prompt},
+        ],
+        "response_format": {
+            "type": "video", "delivery": "inline",
+            "duration": f"{duration_seconds}s", "resolution": "720p",
+            "aspect_ratio": aspect_ratio,
         },
+        "background": True,
+        "store": True,
+        "stream": False,
     }
+    headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
     try:
         with httpx.Client(timeout=TIMEOUT, follow_redirects=False) as client:
-            started = client.post(endpoint, params={"key": api_key}, json=body)
-            operation_name = _operation_name(_json(started, "Google Veo"))
+            created = client.post(f"{API_ROOT}/interactions", headers=headers, json=body)
+            if created.status_code >= 400:
+                raise VideoProviderError("Google Gemini rejected the video generation request.")
+            try:
+                created_data = created.json()
+            except ValueError as exc:
+                raise VideoProviderError("Google returned an invalid video interaction response.") from exc
+            interaction_id = _interaction_id(created_data)
             deadline = time.monotonic() + 20 * 60
-            operation = None
-            while time.monotonic() < deadline:
+            interaction = created_data
+            while interaction.get("status") not in {"completed", "failed"}:
+                if time.monotonic() >= deadline:
+                    raise VideoProviderError("Google video generation timed out; retry the scene later.")
                 time.sleep(10)
-                checked = client.get(f"{API_ROOT}/{operation_name}", params={"key": api_key})
-                operation = _json(checked, "Google Veo operation")
-                if operation.get("error"):
-                    raise VideoProviderError("Google Veo could not generate this scene.")
-                if operation.get("done") is True:
-                    break
-            else:
-                raise VideoProviderError("Google Veo generation timed out; retry the scene later.")
-            uri = _video_uri(operation)
-            chunks = bytearray()
-            with client.stream("GET", uri, params={"key": api_key}) as downloaded:
-                if downloaded.status_code >= 400:
-                    raise VideoProviderError("Google Veo video download failed.")
-                length = downloaded.headers.get("content-length")
-                if length and int(length) > MAX_VIDEO_BYTES:
-                    raise VideoProviderError("Generated video exceeds the 100 MB limit.")
-                for chunk in downloaded.iter_bytes(1024 * 1024):
-                    chunks.extend(chunk)
-                    if len(chunks) > MAX_VIDEO_BYTES:
-                        raise VideoProviderError("Generated video exceeds the 100 MB limit.")
-            raw = bytes(chunks)
+                url = f"{API_ROOT}/interactions/{quote(interaction_id, safe='')}"
+                with client.stream("GET", url, headers=headers) as response:
+                    interaction = _bounded_json(response, "Google video interaction")
+            if interaction.get("status") != "completed":
+                raise VideoProviderError("Google could not generate this scene.")
+            return _decode_video(interaction)
     except VideoProviderError:
         raise
     except httpx.TimeoutException as exc:
-        raise VideoProviderError("Google Veo request timed out.") from exc
+        raise VideoProviderError("Google video generation timed out.") from exc
     except httpx.RequestError as exc:
-        raise VideoProviderError("Could not reach Google Veo video generation.") from exc
-
-    if not raw or len(raw) > MAX_VIDEO_BYTES:
-        raise VideoProviderError("Generated video is empty or exceeds the 100 MB limit.")
-    if len(raw) < 12 or raw[4:8] != b"ftyp":
-        raise VideoProviderError("Google Veo returned data that is not an MP4 video.")
-    return raw
+        raise VideoProviderError("Could not reach Google video generation.") from exc
