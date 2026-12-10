@@ -174,3 +174,24 @@ The first pass uses the `Kore` voice for narration and dialogue with different s
 The video audio worker assigns a distinct allowlisted Gemini TTS prebuilt voice to each named character and synthesizes each dialogue line as its own WAV asset. Plans may provide `dialogue_lines` entries with `speaker`, `text`, and `emotion`; legacy scene-level `dialogue` remains supported as a fallback. A character may optionally specify a supported `voice_id`; otherwise the worker assigns a stable voice by character order.
 
 Each generated dialogue asset stores its speaker, scene and line indexes, transcript, duration, and word timing package. Word boundaries are duration-weighted estimates, not forced-alignment/provider timestamps. The package is marked `estimated_duration_weighted` and `timing_prepared_not_rendered`; actual phoneme/viseme extraction, frame-accurate lip-sync, and final video compositing are not implemented by this stage. Gemini's native multi-speaker mode currently requires exactly two speakers, so this worker uses separate single-speaker synthesis requests to support any number of characters.
+
+
+## FFmpeg final MP4 timeline render and audio mix
+
+After scene clip generation reaches `videos_ready` (or audio generation is also complete), the owner can optionally upload an MP3/WAV/M4A/OGG soundtrack to the job and select **Render final MP4**. The API stores only an owner-verified audio asset reference in the production package. The separate video worker claims `queued_render`, validates every scene-video/audio asset against the job owner, probes media durations with FFprobe, and uses FFmpeg to normalize and concatenate up to six scene clips into a single 720p/30fps H.264 MP4.
+
+Audio timeline behavior:
+- narration starts at the beginning of the final timeline;
+- each character dialogue line is delayed to its scene start, with lines ordered by scene and line index;
+- optional uploaded background music is looped to the video duration and mixed at a lower level;
+- tracks are resampled and mixed with a limiter, then encoded as AAC;
+- if no audio assets exist, the export receives a silent AAC track so the MP4 has a consistent audio stream.
+
+Install system binaries on the dedicated video worker host (they are not Python packages):
+
+    sudo apt-get update
+    sudo apt-get install -y ffmpeg
+
+The worker requires both `ffmpeg` and `ffprobe` on PATH, private upload storage shared with the API, and enough disk space for source clips plus the final MP4. The render stage is bounded to six clips and 180 seconds of total scene footage; it re-encodes to H.264/AAC and stores the final result as a private MediaAsset exposed through the owner-checked video preview endpoint. A completed job is marked `rendered` with stage `final_mp4_ready`; `videos_ready` alone still means only that individual scene clips exist.
+
+This renderer does not synthesize background music from the plan's text-only `music_direction`; the user may upload a licensed audio track. It does not yet add subtitles, transitions, sound effects, frame-accurate forced alignment, or actual character lip-sync animation. Live FFmpeg rendering on a deployed worker and live provider credentials have not yet been tested.
