@@ -64,3 +64,14 @@ percentage streamed from inside the script. A process crash after claim can
 leave a job in running state; automatic lease recovery/retry and live container
 cancellation are not yet implemented. Keep sandbox disabled until a separate
 worker host is provisioned with Docker and a trusted preloaded immutable image.
+
+
+## Worker crash recovery and manual retry
+
+Before each poll, the worker marks jobs that remain in `running` for more than
+120 seconds as `interrupted`. They are never automatically re-executed:
+after a worker crash, whether a container completed may be uncertain, and an
+automatic retry could duplicate work. Admin can explicitly queue a new attempt
+for a failed/interrupted job; the original record remains in history. This is
+operator-approved retry, not an exactly-once guarantee. Running container
+cancellation is still pending; only queued jobs can currently be cancelled.
