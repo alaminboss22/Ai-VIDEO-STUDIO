@@ -8,6 +8,7 @@ from google.auth.transport.requests import Request
 import httpx
 
 MAX_AUDIO_BYTES = 30 * 1024 * 1024
+MAX_RESPONSE_BYTES = 42 * 1024 * 1024
 TIMEOUT = httpx.Timeout(180.0, connect=15.0)
 VOICE_NAMES = {
     "Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus",
@@ -82,15 +83,23 @@ def generate_speech(project: str, location: str, model: str, text: str,
             },
         }
         with httpx.Client(timeout=TIMEOUT, follow_redirects=False) as client:
-            response = client.post(url, headers={
+            chunks = bytearray()
+            with client.stream("POST", url, headers={
                 "Authorization": f"Bearer {token}",
                 "Content-Type": "application/json",
-            }, json=body)
-        if response.status_code >= 400:
-            raise AudioProviderError("Google Vertex AI rejected the TTS request; check project, IAM and model access.")
+            }, json=body) as response:
+                if response.status_code >= 400:
+                    raise AudioProviderError("Google Vertex AI rejected the TTS request; check project, IAM and model access.")
+                length = response.headers.get("content-length")
+                if length and int(length) > MAX_RESPONSE_BYTES:
+                    raise AudioProviderError("Google TTS response exceeds the configured size limit.")
+                for chunk in response.iter_bytes(1024 * 1024):
+                    chunks.extend(chunk)
+                    if len(chunks) > MAX_RESPONSE_BYTES:
+                        raise AudioProviderError("Google TTS response exceeds the configured size limit.")
         try:
-            data = response.json()
-        except ValueError as exc:
+            data = __import__("json").loads(chunks)
+        except (ValueError, TypeError) as exc:
             raise AudioProviderError("Google Vertex AI returned an invalid TTS response.") from exc
         return _extract_wav(data)
     except AudioProviderError:
