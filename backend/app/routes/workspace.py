@@ -110,6 +110,27 @@ def get_video_job(job_id:str,db:DbSession,user:CurrentUser):
         raise HTTPException(404,detail="Video job not found")
     return job
 
+@router.post("/video-jobs/{job_id}/generate-images",status_code=202)
+def queue_video_images(job_id:str,db:DbSession,user:CurrentUser,_csrf:CsrfSession):
+    job=db.scalar(select(VideoJob).where(VideoJob.id==job_id,VideoJob.owner_id==user.id))
+    if not job:
+        raise HTTPException(404,detail="Video job not found")
+    if not isinstance(job.plan_json,dict):
+        raise HTTPException(409,detail="Create a production plan before generating images")
+    if job.status not in {"plan_ready","failed"}:
+        raise HTTPException(409,detail="This video job is already processing or has completed image generation")
+    if job.status=="failed" and job.stage!="image_generation_failed":
+        raise HTTPException(409,detail="Only image-generation failures can be retried")
+    job.status="queued_images"
+    job.stage="queued_image_generation"
+    job.progress=60
+    job.error_message=None
+    job.finished_at=None
+    db.add(AuditLog(actor_user_id=user.id,action="video_job.images_queued",
+        target_type="video_job",target_id=job.id,details_json={}))
+    db.commit()
+    return {"ok":True,"id":job.id,"status":job.status,"stage":job.stage}
+
 @router.get("/models")
 def list_user_models(db:DbSession,user:CurrentUser):
     rows=db.execute(
