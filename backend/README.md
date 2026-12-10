@@ -1,24 +1,52 @@
 # Backend
 
 ## Local development
+
 ```bash
 python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env
+alembic upgrade head
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
-Copy `.env.example` to `.env`. SQLite is the local default; configure a production database and secure cookies behind HTTPS before deployment.
 
-## Current endpoints
-- GET /api/health
-- POST /api/auth/register
-- POST /api/auth/login
-- POST /api/auth/logout (requires X-CSRF-Token)
-- GET /api/auth/me
-- GET/POST /api/projects
-- GET/POST /api/conversations
-- GET/POST /api/conversations/{id}/messages
+Set `SECRET_ENCRYPTION_KEY` in `.env` before saving provider credentials. Generate one with:
 
-Register/login return a CSRF token. Cookie-authenticated writes require it in X-CSRF-Token. The session cookie is HttpOnly; only a hash of the session token is stored.
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
 
-Alembic migrations, rate limiting, email verification, recovery, and operational monitoring are required before public launch.
+Create the first administrator from the backend directory. Never place the admin password in source control:
+
+```bash
+ADMIN_EMAIL="admin@example.com" ADMIN_PASSWORD="use-a-long-unique-password" python -m app.bootstrap_admin
+```
+
+Use a production database URL, `SESSION_COOKIE_SECURE=true`, HTTPS, a private encryption key, and a protected secret manager before public deployment.
+
+## User API
+
+- `GET /api/health`
+- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`
+- `GET /api/auth/me`, `GET /api/auth/csrf`
+- `GET/POST /api/projects`
+- `GET/POST /api/conversations`
+- `GET/POST /api/conversations/{id}/messages`
+
+## Admin API
+
+- `GET /api/admin/overview`
+- `GET /api/admin/users`
+- `GET /api/admin/providers`, `PUT /api/admin/providers/{provider}`
+- `POST /api/admin/providers/{provider}/test`
+- `GET/POST /api/admin/models`
+- `GET/POST /api/admin/skills`
+- `GET/POST /api/admin/github/repositories`
+- `GET /api/admin/jobs`, `GET /api/admin/audit-logs`
+
+Only users provisioned with the `admin` role can access admin routes. Public registration always creates a normal user. Provider credentials are encrypted at rest with Fernet and are never included in provider list responses.
+
+## Current implementation boundary
+
+The User Site persists accounts, projects, conversations, and messages. The Admin Panel manages provider configuration, model catalogue records, Skills metadata/content, registered GitHub repositories, users, jobs and audit records. Live LLM/video/audio calls, file object storage, GitHub tool scanning/execution, and background video rendering still require their dedicated adapters/workers; provider "test" currently confirms stored credentials only and reports that live adapter testing is pending.
