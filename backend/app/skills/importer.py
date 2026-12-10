@@ -31,7 +31,7 @@ def import_skill_file(filename: str, data: bytes) -> tuple[str, str, str]:
     """Return (slug, display_name, markdown) for .md or .zip input."""
     if len(data) > MAX_ARCHIVE_BYTES:
         raise ValueError("Skill upload exceeds the 5 MB limit")
-    suffix = PurePosixPath(filename.replace("\\\\", "/")).suffix.lower()
+    suffix = PurePosixPath(filename.replace("\\", "/")).suffix.lower()
     if suffix == ".md":
         markdown = _decode_markdown(data)
     elif suffix == ".zip":
@@ -44,7 +44,7 @@ def import_skill_file(filename: str, data: bytes) -> tuple[str, str, str]:
                 candidates = []
                 for info in infos:
                     name = info.filename
-                    if "\\\\" in name:
+                    if "\\" in name:
                         raise ValueError("Skill archive contains an unsafe path")
                     path = PurePosixPath(name)
                     if path.is_absolute() or ".." in path.parts:
@@ -74,7 +74,7 @@ def import_skill_file(filename: str, data: bytes) -> tuple[str, str, str]:
 
     slug = _slug(PurePosixPath(filename).stem)
     name = slug.replace("-", " ").title()
-    match = re.search(r"(?im)^name:\\s*(.{2,160})\\s*$", markdown)
+    match = re.search(r"(?im)^name:\s*(.{2,160})\s*$", markdown)
     if match:
-        name = match.group(1).strip().strip('"\\'')
+        name = match.group(1).strip().strip("\"'")
     return slug, name[:160], markdown
