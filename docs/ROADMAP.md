@@ -15,7 +15,7 @@
 ## Stage 2 — AI provider system
 - [x] Encrypted credential storage and redacted provider listing
 - [x] Admin-managed provider records and model catalogue records
-- [ ] Provider adapter contract and live connection tests
+- [x] Provider adapter contract and live OpenAI/Gemini credential checks (bounded timeout, sanitized result, audit log)
 - [ ] Manual/Auto routing, timeouts, retries, usage accounting
 
 ## Stage 3 — Skills
