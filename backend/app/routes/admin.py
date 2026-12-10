@@ -67,13 +67,19 @@ def save_provider(provider: str, payload: ProviderInput, db: DbSession, admin: A
             "api_key_masked":item.api_key_masked,"enabled":item.enabled}
 
 @router.post("/providers/{provider}/test")
-def test_provider(provider: str, db: DbSession, admin: Admin):
+def test_provider(provider: str, db: DbSession, admin: Admin, _csrf=Depends(require_csrf)):
     item = db.scalar(select(ApiProvider).where(ApiProvider.provider == provider))
     if not item or not item.api_key_encrypted:
         raise HTTPException(status_code=404, detail="Provider credentials are not configured")
-    # Credential presence is checked here. Live provider validation is performed by the provider adapter stage.
-    return {"ok":True,"configured":True,"connection_test":"pending_adapter",
-            "message":"Credentials are stored. Live API test will be enabled with provider adapters."}
+    from app.provider_crypto import decrypt_secret
+    from app.providers.healthcheck import check_provider
+    result = check_provider(provider, decrypt_secret(item.api_key_encrypted), item.base_url)
+    db.add(AuditLog(actor_user_id=admin.id, action="provider.connection_test",
+                    target_type="api_provider", target_id=provider,
+                    details_json={"status": result.status, "http_status": result.http_status}))
+    db.commit()
+    return {"ok": result.ok, "configured": True, "connection_test": result.status,
+            "http_status": result.http_status, "message": result.message}
 
 @router.get("/audit-logs")
 def audit_logs(db: DbSession, admin: Admin, limit: int = 100):
