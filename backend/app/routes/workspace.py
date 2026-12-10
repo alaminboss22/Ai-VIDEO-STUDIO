@@ -316,6 +316,39 @@ def list_user_tool_jobs(db:DbSession,user:CurrentUser):
              "created_at":job.created_at,"started_at":job.started_at,"finished_at":job.finished_at}
             for job,tool in rows]
 
+class SoundtrackAttach(BaseModel):
+    asset_id: str = Field(min_length=36,max_length=36)
+
+
+@router.post("/video-jobs/{job_id}/soundtrack",status_code=200)
+def attach_background_music(job_id:str,payload:SoundtrackAttach,db:DbSession,
+                            user:CurrentUser,_csrf:CsrfSession):
+    job=db.scalar(select(VideoJob).where(VideoJob.id==job_id,VideoJob.owner_id==user.id))
+    if not job:
+        raise HTTPException(404,detail="Video job not found")
+    if not isinstance(job.plan_json,dict) or job.status not in {"videos_ready","audio_ready","rendered","failed"}:
+        raise HTTPException(409,detail="Scene clips must be ready before attaching a soundtrack")
+    if job.status=="failed" and job.stage!="render_failed":
+        raise HTTPException(409,detail="Wait for the current production stage before changing the soundtrack")
+    asset=db.scalar(select(MediaAsset).where(MediaAsset.id==payload.asset_id,MediaAsset.owner_id==user.id))
+    if not asset or not asset.mime_type.startswith("audio/"):
+        raise HTTPException(404,detail="An audio file owned by this user was not found")
+    if asset.size_bytes>50*1024*1024:
+        raise HTTPException(413,detail="Background music file exceeds the 50 MB limit")
+    plan=dict(job.plan_json)
+    assets=[a for a in (plan.get("generated_assets") or [])
+            if a.get("kind") not in {"background_music","music"}]
+    assets.append({"asset_id":asset.id,"url":f"/api/files/{asset.id}",
+        "filename":asset.filename,"mime_type":asset.mime_type,
+        "size_bytes":asset.size_bytes,"kind":"background_music","index":0})
+    plan["generated_assets"]=assets
+    job.plan_json=plan
+    db.add(AuditLog(actor_user_id=user.id,action="video_job.soundtrack_attached",
+        target_type="video_job",target_id=job.id,details_json={"asset_id":asset.id}))
+    db.commit()
+    return {"ok":True,"job_id":job.id,"soundtrack":asset.filename}
+
+
 @router.post("/video-jobs/{job_id}/render",status_code=202)
 def queue_final_render(job_id:str,db:DbSession,user:CurrentUser,_csrf:CsrfSession):
     job=db.scalar(select(VideoJob).where(VideoJob.id==job_id,VideoJob.owner_id==user.id))
