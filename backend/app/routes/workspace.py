@@ -45,7 +45,7 @@ def add_message(conversation_id:str,payload:MessageCreate,db:DbSession,user:Curr
 
 ALLOWED_EXTENSIONS={".png",".jpg",".jpeg",".webp",".gif",".mp3",".wav",".m4a",".ogg",".mp4",".webm",".mov",".pdf",".txt",".md",".zip"}
 @router.post("/files/upload",status_code=201)
-async def upload_file(file:UploadFile=File(...),db:DbSession=None,user:CurrentUser=None,_csrf:CsrfSession=None):
+async def upload_file(db:DbSession,user:CurrentUser,_csrf:CsrfSession,file:UploadFile=File(...)):
     filename=Path(file.filename or "upload").name
     suffix=Path(filename).suffix.lower()
     if suffix not in ALLOWED_EXTENSIONS:
