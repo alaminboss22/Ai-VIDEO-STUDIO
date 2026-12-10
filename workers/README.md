@@ -149,7 +149,7 @@ This stage generates static reference/keyframe images only. It does not create a
 
 ## AI video production worker: image-to-video scene clips
 
-The video production worker also consumes user-triggered `queued_video` jobs. It first checks for queued video clips, then queued image generation, then queued pre-production planning:
+The video production worker also consumes user-triggered `queued_video` jobs. It checks queued audio generation first, then queued video clips, queued image generation, and queued pre-production planning:
 
 ```bash
 cd backend
@@ -158,7 +158,7 @@ python -m app.video.worker
 
 Configure the Admin provider `google_gemini` with a saved API key, then register an enabled model with capability `video` and a Google Gemini Omni model ID (for example, the currently available `gemini-omni-1.2-flash` where enabled for the API account). This stage uses each owner's generated storyboard image as the image-to-video starting frame. It requests up to six clips, 8 seconds each, at 720p, and stores validated MP4 files in the private upload directory.
 
-The worker makes long-running provider requests and can remain busy for several minutes per scene. Keep it separate from the API service, allow outbound HTTPS to `generativelanguage.googleapis.com`, and provision adequate disk space. Provider charges may apply. A job reaching `videos_ready` means scene clips exist; it does not mean a finished, edited movie exists. Live API credentials and deployment have not been tested yet.
+The worker makes long-running provider requests and can remain busy for several minutes per scene. Keep it separate from the API service, allow outbound HTTPS to `generativelanguage.googleapis.com` and `aiplatform.googleapis.com`, and provision adequate disk space. Provider charges may apply. A job reaching `videos_ready` means scene clips exist; it does not mean a finished, edited movie exists. Live API credentials and deployment have not been tested yet.
 
 ## Narration and scene dialogue TTS
 
