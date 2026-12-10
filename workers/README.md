@@ -25,7 +25,7 @@ Security controls for each container:
 
 Set `SANDBOX_ENABLED=true` only in a separately deployed worker after installing Docker and pinning `SANDBOX_IMAGE` to a trusted image digest. The configured image must already be present locally. Never expose the Docker socket to tool containers. Do not enable this inside the public API service.
 
-Not yet implemented: queue dispatch, cancellation/status persistence, admin run UI, non-Python runtimes, package installation, and end-to-end live container testing.
+Implemented: persistent queue dispatch, owner-scoped status, Admin cancel/retry controls, running-container cancellation, polling worker, and opt-in live Docker integration tests. Not yet implemented: non-Python runtimes, package installation inside tool containers, and verification on a dedicated live Docker host.
 
 
 ## Persistent GitHub tool execution queue
