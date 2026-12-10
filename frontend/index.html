@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="AI Video Studio — your AI-powered video production workspace.">
+  <title>AI Video Studio</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#" aria-label="AI Video Studio home"><span class="brand-mark">V</span><span>AI Video Studio</span></a>
+      <button class="new-project" id="newProject"><span>＋</span> New project</button>
+      <p class="nav-label">WORKSPACE</p>
+      <button class="nav-item active"><span>▦</span> Studio</button>
+      <button class="nav-item"><span>▤</span> Projects</button>
+      <button class="nav-item"><span>✧</span> Skills</button>
+      <button class="nav-item"><span>⌘</span> GitHub tools</button>
+      <p class="nav-label recent-label">RECENT PROJECTS</p>
+      <div class="empty-recent">Your projects will appear here.</div>
+      <div class="sidebar-bottom"><span class="avatar">A</span><span><strong>Workspace</strong><small>Personal account</small></span><span class="more">···</span></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="menuToggle" aria-label="Open navigation">☰</button>
+        <div class="breadcrumb">Studio <span>/</span> New creation</div>
+        <div class="top-actions"><span class="api-status"><i></i> API <b id="apiStatus">Checking…</b></span><button class="icon-button" aria-label="Settings">⚙</button></div>
+      </header>
+
+      <section class="welcome">
+        <div class="eyebrow"><span class="spark">✦</span> YOUR AI PRODUCTION STUDIO</div>
+        <h1>What shall we <span>create?</span></h1>
+        <p>Describe your idea. Your AI production director will help turn it into a video.</p>
+      </section>
+
+      <section class="quick-actions" aria-label="Creation shortcuts">
+        <button class="quick-card" data-prompt="Design a consistent cartoon character with a turnaround and expression sheet."><span class="quick-icon purple">♙</span><strong>Character design</strong><small>Create a character bible</small></button>
+        <button class="quick-card" data-prompt="Create a storyboard with scenes, shots, camera directions and timing."><span class="quick-icon orange">▧</span><strong>Storyboard</strong><small>Plan every scene</small></button>
+        <button class="quick-card" data-prompt="Plan an animation with character actions, expressions and motion."><span class="quick-icon blue">▶</span><strong>Animation</strong><small>Bring scenes to life</small></button>
+        <button class="quick-card" data-prompt="Prepare Bengali dialogue, voice-over and lip-sync timing."><span class="quick-icon green">♫</span><strong>Voice & lip sync</strong><small>Sync speech and motion</small></button>
+      </section>
+
+      <section class="workspace-card">
+        <div class="section-heading"><div><span class="section-kicker">START HERE</span><h2>Build your next video</h2></div><span class="step-count">01 <i>/</i> 04</span></div>
+        <div class="workflow">
+          <div class="workflow-step"><span>01</span><div><strong>Describe your idea</strong><small>Tell us the story, style and audience.</small></div></div>
+          <div class="workflow-step"><span>02</span><div><strong>Add your references</strong><small>Upload images, audio, video or Skills.</small></div></div>
+          <div class="workflow-step"><span>03</span><div><strong>Review the production plan</strong><small>Approve characters, scenes and timing.</small></div></div>
+          <div class="workflow-step"><span>04</span><div><strong>Generate your video</strong><small>Track each production stage.</small></div></div>
+        </div>
+      </section>
+
+      <section class="conversation" aria-label="Conversation">
+        <div class="message-list" id="messageList" aria-live="polite">
+          <div class="assistant-message"><span class="assistant-avatar">✦</span><div><strong>AI Production Director</strong><p>I'm ready when you are. Share a video idea, or choose a starting point above.</p></div></div>
+        </div>
+      </section>
+
+      <form class="composer-wrap" id="composerForm">
+        <div class="composer">
+          <textarea id="promptInput" rows="1" maxlength="12000" placeholder="Describe the video you want to create…" aria-label="Message AI Video Studio"></textarea>
+          <div class="composer-toolbar">
+            <div class="composer-left">
+              <button type="button" class="tool-button" id="attachButton" aria-label="Attach files">＋ <span>Attach</span></button>
+              <input id="fileInput" type="file" accept="image/*,audio/*,video/*,.md,.txt,.pdf,.zip" multiple hidden>
+              <button type="button" class="tool-button model-button" id="modelButton">◈ <span id="modelLabel">Auto model</span>⌄</button>
+              <button type="button" class="tool-button" id="reasoningButton">◉ <span id="reasoningLabel">Medium</span>⌄</button>
+            </div>
+            <button class="send-button" type="submit" aria-label="Send message">↑</button>
+          </div>
+        </div>
+        <div class="composer-note">AI can make mistakes. Review your production plan before generation.</div>
+      </form>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js" defer></script>
+</body>
+</html>
