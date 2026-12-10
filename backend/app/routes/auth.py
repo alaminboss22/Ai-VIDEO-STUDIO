@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter,Depends,HTTPException,Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from app.dependencies import DbSession,get_current_user,require_csrf
+from app.dependencies import DbSession,get_current_session,get_current_user,require_csrf
 from app.models import User,UserSession
 from app.schemas import AuthOutput,LoginInput,RegisterInput,UserOutput
 from app.security import hash_password,hash_token,new_csrf_token,new_session_token,verify_password
