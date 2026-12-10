@@ -152,3 +152,18 @@ class SystemSetting(Base):
     key:Mapped[str]=mapped_column(String(120),primary_key=True)
     value_json:Mapped[dict]=mapped_column(JSON,default=dict)
     updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc,onupdate=now_utc)
+
+
+class ToolExecutionJob(Base):
+    __tablename__="tool_execution_jobs"
+    id:Mapped[str]=mapped_column(String(36),primary_key=True,default=new_id)
+    owner_id:Mapped[str]=mapped_column(ForeignKey("users.id",ondelete="CASCADE"),index=True)
+    tool_id:Mapped[str]=mapped_column(ForeignKey("github_tools.id",ondelete="CASCADE"),index=True)
+    status:Mapped[str]=mapped_column(String(20),default="queued",index=True)
+    input_json:Mapped[dict]=mapped_column(JSON,default=dict)
+    result_json:Mapped[dict|None]=mapped_column(JSON,nullable=True)
+    error_message:Mapped[str|None]=mapped_column(String(500),nullable=True)
+    attempt_count:Mapped[int]=mapped_column(Integer,default=0)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
+    started_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+    finished_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
