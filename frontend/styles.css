@@ -12,3 +12,5 @@
 .send-button:disabled{opacity:.5;cursor:wait}
 
 .generated-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:14px 0}.generated-asset{margin:0;min-width:0;background:#171920;border:1px solid #343743;border-radius:10px;overflow:hidden}.generated-asset img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#101116}.generated-asset figcaption{padding:7px 9px;color:#b9bdc7;font-size:10px}.generate-images-button{margin-top:10px}
+
+.generated-video video{display:block;width:100%;aspect-ratio:9/16;max-height:420px;background:#08090c;object-fit:contain}.generate-video-button{margin:10px 0 0 8px}
