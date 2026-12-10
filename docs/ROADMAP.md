@@ -83,3 +83,13 @@ The repository scanner and Admin approval workflow are implemented. A separate w
 - [ ] FFmpeg assembly, captions, audio mix, MP4 export and media QC
 
 The current successful state is preproduction_complete / plan_ready only. It does not mean an MP4 has been rendered.
+
+
+### Character and scene image generation
+
+- [x] Admin-registerable image-capability models for OpenAI and Google Gemini
+- [x] Owner-triggered image-generation queue from a saved production plan
+- [x] Character reference illustrations and storyboard scene keyframes
+- [x] Private MediaAsset storage and owner-checked image retrieval
+- [x] Mobile User Site image gallery and resumable retry of incomplete assets
+- [ ] Reference-image-conditioned scene generation and provider-specific advanced controls
