@@ -330,6 +330,13 @@ def queue_audio_generation(job_id:str,db:DbSession,user:CurrentUser,_csrf:CsrfSe
         str(scene.get("dialogue") or "").strip() for scene in job.plan_json.get("scenes",[])
     ):
         raise HTTPException(409,detail="The production plan has no narration or scene dialogue")
+    assets=job.plan_json.get("generated_assets") or []
+    voiceover_done=not str(job.plan_json.get("voiceover") or "").strip() or any(a.get("kind")=="voiceover" for a in assets)
+    dialogue_done=all(not str(scene.get("dialogue") or "").strip() or any(
+        a.get("kind")=="scene_dialogue" and a.get("index")==index for a in assets
+    ) for index,scene in enumerate(job.plan_json.get("scenes",[])[:8]))
+    if voiceover_done and dialogue_done:
+        raise HTTPException(409,detail="All narration and scene dialogue audio assets are already generated")
     job.status="queued_audio"
     job.stage="queued_audio_generation"
     job.progress=60
