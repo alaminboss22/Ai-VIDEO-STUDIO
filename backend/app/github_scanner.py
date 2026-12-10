@@ -1,5 +1,6 @@
 """Read-only GitHub repository inventory. Never downloads or executes source files."""
 import re
+from urllib.parse import quote
 import httpx
 MAX_TREE_ENTRIES = 5000
 MAX_DETECTED_TOOLS = 100
@@ -15,7 +16,7 @@ def scan_repository(full_name: str, branch: str, token: str | None = None) -> li
     headers = {"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}
     if token:
         headers["Authorization"] = "Bearer " + token
-    url = "https://api.github.com/repos/" + full_name + "/git/trees/" + branch
+    url = "https://api.github.com/repos/" + full_name + "/git/trees/" + quote(branch, safe="")
     try:
         response = httpx.get(url, params={"recursive":"1"}, headers=headers,
             timeout=httpx.Timeout(20.0, connect=5.0), follow_redirects=False)
@@ -31,6 +32,8 @@ def scan_repository(full_name: str, branch: str, token: str | None = None) -> li
         payload = response.json()
     except ValueError as exc:
         raise GithubScanError("GitHub returned invalid repository data") from exc
+    if payload.get("truncated"):
+        raise GithubScanError("Repository tree is too large for a complete safe scan")
     tree = payload.get("tree")
     if not isinstance(tree,list):
         raise GithubScanError("GitHub tree response is incomplete")
