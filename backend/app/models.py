@@ -66,7 +66,7 @@ class VideoJob(Base):
     status:Mapped[str]=mapped_column(String(32),default="queued",index=True)
     progress:Mapped[int]=mapped_column(Integer,default=0)
     prompt:Mapped[str]=mapped_column(Text,default="")
-    skill_id:Mapped[str|None]=mapped_column(ForeignKey("skills.id",ondelete="SET NULL"),nullable=True,index=True)
+    skill_id:Mapped[str|None]=mapped_column(String(36),nullable=True,index=True)
     reasoning_level:Mapped[str]=mapped_column(String(20),default="medium")
     model_preference:Mapped[str]=mapped_column(String(120),default="auto")
     output_url:Mapped[str|None]=mapped_column(String(1000),nullable=True)
