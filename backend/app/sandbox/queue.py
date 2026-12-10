@@ -5,7 +5,7 @@ Only import/run this module from a dedicated worker process with Docker access.
 from datetime import datetime, timezone, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
-from app.models import ToolExecutionJob, GithubTool, GithubRepository
+from app.models import ToolExecutionJob, GithubTool, GithubRepository, AuditLog
 from app.sandbox.worker import execute_approved_python_tool
 from app.sandbox.docker_runner import SandboxCancelled
 from app.database import SessionLocal
@@ -26,6 +26,10 @@ def recover_stale_jobs(db: Session, *, now=None):
         job.progress = 100
         job.error_message = "Worker stopped unexpectedly; review before retrying"
         job.finished_at = now
+    for job in rows:
+        db.add(AuditLog(actor_user_id=None, action='tool_job.interrupted',
+            target_type='tool_execution_job', target_id=job.id,
+            details_json={'reason':'stale_worker_heartbeat'}))
     if rows:
         db.commit()
     return len(rows)
@@ -56,6 +60,10 @@ def run_one_tool_job(db: Session):
     job = db.get(ToolExecutionJob, job_id)
     if not job:
         return None
+    db.add(AuditLog(actor_user_id=None, action='tool_job.started',
+        target_type='tool_execution_job', target_id=job.id,
+        details_json={'attempt':job.attempt_count}))
+    db.commit()
     try:
         job.stage = "validating"
         job.progress = 10
@@ -108,5 +116,9 @@ def run_one_tool_job(db: Session):
         job.error_message = "Execution unavailable or tool failed validation"
         job.result_json = {"exit_code": None, "stdout": "", "stderr": "", "timed_out": False}
     job.finished_at = datetime.now(timezone.utc)
+    db.add(AuditLog(actor_user_id=None, action='tool_job.'+job.status,
+        target_type='tool_execution_job', target_id=job.id,
+        details_json={'stage':job.stage,'attempt':job.attempt_count,
+                      'exit_code':(job.result_json or {}).get('exit_code')}))
     db.commit()
     return {"id": job.id, "status": job.status, "progress": job.progress, "stage": job.stage}
