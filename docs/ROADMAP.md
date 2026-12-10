@@ -50,11 +50,11 @@ Only users provisioned with the `admin` role can access admin routes. Public reg
 
 ## Current implementation boundary
 
-The User Site persists accounts, projects, conversations, and messages. The Admin Panel manages provider configuration, model catalogue records, Skills metadata/content, registered GitHub repositories, users, jobs and audit records. OpenAI and Google Gemini have live credential checks using bounded HTTP requests; test results are sanitized and audit-logged. Other providers can be configured but their live test adapters are not implemented yet. Admin can upload `.md` or `.zip` Skills; the importer requires exactly one `SKILL.md`, checks archive paths, symlinks, entry count, compressed/uncompressed size and compression ratio, and reads the Markdown without extracting or executing package files. LLM chat generation, video/audio generation, and background video rendering still require their dedicated adapters/workers.
+The User Site persists accounts, projects, conversations, and messages. The Admin Panel manages provider configuration, model catalogue records, Skills metadata/content, registered GitHub repositories, users, jobs and audit records. OpenAI and Google Gemini have live credential checks using bounded HTTP requests; test results are sanitized and audit-logged. Other providers can be configured but their live test adapters are not implemented yet. Admin can upload `.md` or `.zip` Skills; the importer requires exactly one `SKILL.md`, checks archive paths, symlinks, entry count, compressed/uncompressed size and compression ratio, and reads the Markdown without extracting or executing package files. LLM chat generation and the first AI pre-production planning worker are implemented. Image/video generation, TTS, lip-sync, FFmpeg rendering, and final media export still require dedicated adapters/workers.
 
 ## GitHub tool execution boundary
 
-The repository scanner and Admin approval workflow are implemented. A separate worker-side Docker runner now provides a restricted Python-only execution primitive: no network, read-only root/source mount, non-root UID, dropped capabilities, no-new-privileges, 128 MiB RAM, 0.5 CPU, 32 process limit, 15-second wall-clock limit, and bounded input/output. The runner rejects mutable image tags and requires an immutable image digest already present locally. Execution remains disabled by default and is not exposed as an API endpoint. Queue dispatch, execution history/status, cancellation, Admin run controls, non-Python runtimes, and live Docker integration tests remain pending. Do not enable the sandbox in the public API service; deploy a separate worker with a dedicated Docker host/runtime.
+The repository scanner and Admin approval workflow are implemented. A separate worker-side Docker runner now provides a restricted Python-only execution primitive: no network, read-only root/source mount, non-root UID, dropped capabilities, no-new-privileges, 128 MiB RAM, 0.5 CPU, 32 process limit, 15-second wall-clock limit, and bounded input/output. The runner rejects mutable image tags and requires an immutable image digest already present locally. Execution remains disabled by default and is not exposed as an API endpoint. Persistent queue dispatch, execution history/status, running cancellation, Admin controls, and opt-in live Docker tests are implemented. Non-Python runtimes and live Docker host verification remain pending. Do not enable the sandbox in the public API service; deploy a separate worker with a dedicated Docker host/runtime.
 
 
 
@@ -62,11 +62,13 @@ The repository scanner and Admin approval workflow are implemented. A separate w
 - [x] Persistent owner-scoped queue for Admin-approved Python tools
 - [x] Admin job visibility and queued-job cancellation
 - [x] Separate worker-side atomic claim and Docker sandbox handoff
-- [ ] Automatic worker polling/broker, running-job cancellation, and live Docker end-to-end validation
+- [x] Automatic worker polling and running-job cancellation
+- [ ] Live Docker end-to-end validation on a dedicated host
 
 - [x] Automatic dedicated worker polling loop with graceful SIGINT/SIGTERM shutdown
 - [x] Tool job progress stage and progress indicator
-- [ ] Worker crash lease recovery/retry, running container cancellation, live Docker validation
+- [x] Worker crash recovery/manual retry and running container cancellation
+- [ ] Live Docker validation on a dedicated host
 
 
 ## AI video production pipeline
