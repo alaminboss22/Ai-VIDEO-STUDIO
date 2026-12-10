@@ -37,9 +37,7 @@ The API never executes a tool. A dedicated process should call
 record before invoking the existing Docker sandbox. Approval and repository
 availability are checked again at execution time.
 
-The worker is a callable queue consumer, not a continuously running daemon yet.
-No automatic polling, broker, retry policy, cancellation of running containers,
-or live Docker execution has been enabled. Keep `SANDBOX_ENABLED=false` until
+A dedicated polling worker is available as python -m app.sandbox.queue_worker. It runs one job at a time, closes each database session, and handles SIGINT/SIGTERM by finishing the current job and then stopping before claiming another job. It does not forcibly interrupt an active job on normal shutdown; the sandbox wall-clock limit bounds the drain time. Keep `SANDBOX_ENABLED=false` until
 a separate worker host has Docker and a trusted immutable image digest.
 
 
@@ -60,9 +58,7 @@ The API process must not run this module and must not have Docker socket access.
 
 Tool jobs expose progress stages: queued, starting, validating, running_sandbox,
 completed, or failed. Progress is an approximate stage indicator, not a
-percentage streamed from inside the script. A process crash after claim can
-leave a job in running state; automatic lease recovery/retry and live container
-cancellation are not yet implemented. Keep sandbox disabled until a separate
+percentage streamed from inside the script. A process crash after claim can leave a job in running state; stale jobs are marked interrupted and require explicit Admin retry. Running cancellation targets the exact container ID from the invocation-specific Docker cidfile. Keep sandbox disabled until a separate
 worker host is provisioned with Docker and a trusted preloaded immutable image.
 
 
@@ -87,3 +83,20 @@ cover the container-creation race and reports cancellation only after the
 Docker CLI exits. The API process never receives Docker access. If termination
 cannot be confirmed, the job is marked failed rather than falsely reported as
 cancelled. Queued jobs can still be cancelled without starting a container.
+
+
+## Opt-in live Docker integration tests
+
+The default CI suite mocks Docker and never starts containers. On a dedicated,
+isolated Docker-enabled worker host, preload a trusted image and pin it by
+digest, then run:
+
+    cd backend
+    SANDBOX_LIVE_TEST=1 \
+    SANDBOX_LIVE_IMAGE='python:3.12-alpine@sha256:REPLACE_WITH_VERIFIED_DIGEST' \
+    pytest -q tests/test_sandbox.py
+
+The live tests cover a real isolated Python container and cancellation of its
+specific container. Replace the example digest with the digest verified on the
+worker host; do not use a mutable tag or enable this on the public API host.
+Normal CI skips these tests unless explicitly opted in.
