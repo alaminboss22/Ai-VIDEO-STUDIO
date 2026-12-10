@@ -237,7 +237,7 @@ def list_user_tool_jobs(db:DbSession,user:CurrentUser):
         GithubTool,ToolExecutionJob.tool_id==GithubTool.id
     ).where(ToolExecutionJob.owner_id==user.id)
       .order_by(ToolExecutionJob.created_at.desc()).limit(100)).all()
-    return [{"id":job.id,"tool_id":job.tool_id,"tool_name":tool.tool_name,"status":job.status,
+    return [{"id":job.id,"tool_id":job.tool_id,"tool_name":tool.tool_name,"status":job.status,"progress":job.progress,"stage":job.stage,
              "result":job.result_json,"error":job.error_message,"attempt_count":job.attempt_count,
              "created_at":job.created_at,"started_at":job.started_at,"finished_at":job.finished_at}
             for job,tool in rows]
