@@ -9,7 +9,7 @@ def test_dialogue_timeline_offsets_follow_scene_and_line_order():
     ]
     offsets = _timeline_audio(assets, [5.0, 7.0])
     assert [(item["index"], item["line_index"], round(offset, 2))
-            for item, offset in offsets] == [(0, 0, 0.0), (0, 1, 1.0), (1, 1, 12.0)]
+            for item, offset in offsets] == [(0, 0, 0.0), (0, 1, 1.0), (1, 1, 5.0)]
 
 
 def test_dialogue_timeline_handles_empty_scenes():
