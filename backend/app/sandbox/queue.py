@@ -1,7 +1,6 @@
 """Persistent queue consumer for approved GitHub Python tool jobs.
 
-Run only in a dedicated worker environment with Docker access. Never import this
-consumer into the public API process.
+Only import/run this module from a dedicated worker process with Docker access.
 """
 from datetime import datetime, timezone
 from sqlalchemy import select, update
@@ -19,7 +18,7 @@ def claim_one(db: Session):
     claimed = db.execute(update(ToolExecutionJob).where(
         ToolExecutionJob.id == candidate.id,
         ToolExecutionJob.status == "queued"
-    ).values(status="running", started_at=now,
+    ).values(status="running", stage="starting", progress=5, started_at=now,
              attempt_count=ToolExecutionJob.attempt_count + 1))
     if claimed.rowcount != 1:
         db.rollback()
@@ -35,12 +34,14 @@ def run_one_tool_job(db: Session):
     if not job:
         return None
     try:
+        job.stage="validating";job.progress=10;db.commit()
         tool = db.get(GithubTool, job.tool_id)
         repo = db.get(GithubRepository, tool.repository_id) if tool else None
         if not tool or tool.review_status != "approved" or not tool.enabled:
             raise RuntimeError("Tool approval is no longer active")
         if not repo or not repo.is_active:
             raise RuntimeError("Repository is no longer active")
+        job.stage="running_sandbox";job.progress=35;db.commit()
         result = execute_approved_python_tool(db, tool.id, job.input_json or {})
         job.result_json = {
             "exit_code": int(result["exit_code"]),
@@ -49,12 +50,16 @@ def run_one_tool_job(db: Session):
             "timed_out": bool(result["timed_out"]),
         }
         job.status = "succeeded" if result["exit_code"] == 0 and not result["timed_out"] else "failed"
-        if job.status == "failed":
+        if job.status == "succeeded":
+            job.progress=100;job.stage="completed"
+        else:
+            job.progress=100;job.stage="failed"
             job.error_message = "Tool process failed or exceeded its time limit"
     except Exception:
         job.status = "failed"
+        job.progress=100;job.stage="failed"
         job.error_message = "Execution unavailable or tool failed validation"
         job.result_json = {"exit_code": None, "stdout": "", "stderr": "", "timed_out": False}
     job.finished_at = datetime.now(timezone.utc)
     db.commit()
-    return {"id": job.id, "status": job.status}
+    return {"id": job.id, "status": job.status, "progress": job.progress, "stage": job.stage}
