@@ -85,7 +85,7 @@ def run_one_video_clip_job(db: Session):
     selected = _video_model(db)
     if not selected:
         job.status, job.stage, job.progress = "failed", "failed", 100
-        job.error_message = "No enabled Google Veo video model with a saved API key is configured in Admin."
+        job.error_message = "No enabled Gemini Omni video model with a saved API key is configured in Admin."
         job.finished_at = now_utc()
         db.add(AuditLog(actor_user_id=None, action="video_job.clips_failed",
             target_type="video_job", target_id=job.id, details_json={"reason": "no_video_model"}))
