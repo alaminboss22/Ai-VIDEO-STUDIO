@@ -1,11 +1,13 @@
 from pathlib import Path
+import json
+from pydantic import BaseModel, Field
 from uuid import uuid4
 from typing import Annotated
 from fastapi import APIRouter,Depends,HTTPException,UploadFile,File
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 from app.dependencies import DbSession,get_current_user,require_csrf
-from app.models import Conversation,Message,Project,User,UserSession,MediaAsset,VideoJob,Skill,ApiProvider,AiModel,UsageLog,now_utc
+from app.models import Conversation,Message,Project,User,UserSession,MediaAsset,VideoJob,Skill,ApiProvider,AiModel,UsageLog,now_utc,GithubTool,GithubRepository,ToolExecutionJob
 from app.settings import settings
 from fastapi.responses import FileResponse
 from app.schemas import ConversationCreate,ConversationOutput,MessageCreate,MessageOutput,ProjectCreate,ProjectOutput,VideoJobCreate,VideoJobOutput,AgentRespondInput,AgentRespondOutput
@@ -193,3 +195,48 @@ def agent_respond(payload:AgentRespondInput,db:DbSession,user:CurrentUser,_csrf:
     db.refresh(assistant_message)
     return {"conversation_id":conversation.id,"message":assistant_message,
             "provider":provider.provider,"model":model.model_key}
+
+
+class ToolExecutionCreate(BaseModel):
+    tool_id: str = Field(min_length=36, max_length=36)
+    input_data: dict = Field(default_factory=dict)
+
+@router.get("/github/tools")
+def list_user_approved_tools(db:DbSession,user:CurrentUser):
+    rows=db.execute(select(GithubTool,GithubRepository).join(
+        GithubRepository,GithubTool.repository_id==GithubRepository.id
+    ).where(GithubTool.review_status=="approved",GithubTool.enabled.is_(True),
+            GithubTool.language=="python",GithubRepository.is_active.is_(True))
+      .order_by(GithubRepository.full_name,GithubTool.file_path)).all()
+    return [{"id":tool.id,"tool_name":tool.tool_name,"file_path":tool.file_path,
+             "repository":repo.full_name} for tool,repo in rows]
+
+@router.post("/tool-jobs",status_code=202)
+def enqueue_tool_job(payload:ToolExecutionCreate,db:DbSession,user:CurrentUser,_csrf:CsrfSession):
+    try:
+        encoded=json.dumps(payload.input_data,ensure_ascii=False,separators=(",",":"))
+    except (TypeError,ValueError):
+        raise HTTPException(422,detail="Input must be a JSON object")
+    if len(encoded.encode("utf-8"))>65536:
+        raise HTTPException(413,detail="Tool input exceeds 64 KiB")
+    tool=db.get(GithubTool,payload.tool_id)
+    repo=db.get(GithubRepository,tool.repository_id) if tool else None
+    if not tool or tool.review_status!="approved" or not tool.enabled or tool.language!="python" or not tool.file_path.lower().endswith(".py") or not repo or not repo.is_active:
+        raise HTTPException(404,detail="Approved Python tool not found")
+    job=ToolExecutionJob(owner_id=user.id,tool_id=tool.id,input_json=payload.input_data,status="queued")
+    db.add(job)
+    db.add(AuditLog(actor_user_id=user.id,action="github.tool.enqueue",target_type="tool_execution_job",
+                    target_id=job.id,details_json={"tool_id":tool.id}))
+    db.commit();db.refresh(job)
+    return {"id":job.id,"tool_id":job.tool_id,"status":job.status,"created_at":job.created_at}
+
+@router.get("/tool-jobs")
+def list_user_tool_jobs(db:DbSession,user:CurrentUser):
+    rows=db.execute(select(ToolExecutionJob,GithubTool).join(
+        GithubTool,ToolExecutionJob.tool_id==GithubTool.id
+    ).where(ToolExecutionJob.owner_id==user.id)
+      .order_by(ToolExecutionJob.created_at.desc()).limit(100)).all()
+    return [{"id":job.id,"tool_id":job.tool_id,"tool_name":tool.tool_name,"status":job.status,
+             "result":job.result_json,"error":job.error_message,"attempt_count":job.attempt_count,
+             "created_at":job.created_at,"started_at":job.started_at,"finished_at":job.finished_at}
+            for job,tool in rows]
