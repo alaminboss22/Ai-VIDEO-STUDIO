@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from app.admin_security import require_admin
-from app.dependencies import DbSession
+from app.dependencies import DbSession, require_csrf
 from app.models import ApiProvider, AuditLog, Project, User, VideoJob
 from app.provider_crypto import encrypt_secret, mask_secret
 
@@ -45,7 +45,7 @@ def providers(db: DbSession, admin: Admin):
              "settings":p.settings_json or {}} for p in rows]
 
 @router.put("/providers/{provider}")
-def save_provider(provider: str, payload: ProviderInput, db: DbSession, admin: Admin):
+def save_provider(provider: str, payload: ProviderInput, db: DbSession, admin: Admin, _csrf=Depends(require_csrf)):
     if provider != payload.provider:
         raise HTTPException(status_code=422, detail="Provider path and payload must match")
     item = db.scalar(select(ApiProvider).where(ApiProvider.provider == provider))
