@@ -47,7 +47,8 @@ def test_skill_catalogue_and_video_job_request():
     },headers={"X-CSRF-Token":csrf})
     assert created.status_code==202
     job=created.json()
-    assert job["status"]=="awaiting_engine"
+    assert job["status"]=="queued"
+    assert job["stage"]=="queued"
     assert job["progress"]==0
     assert job["reasoning_level"]=="high"
     assert len(client.get("/api/video-jobs").json())>=1
