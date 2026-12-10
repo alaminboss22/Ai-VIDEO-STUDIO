@@ -45,6 +45,8 @@ def test_user_cannot_queue_unapproved_tool():
 
 def test_queue_claim_is_single_winner():
     with SessionLocal() as db:
+        db.query(ToolExecutionJob).filter(ToolExecutionJob.status=="queued").delete(synchronize_session=False)
+        db.commit()
         user=User(email=f"{uuid4().hex}@example.com",password_hash="test-hash",display_name="Queue Test",role="user")
         db.add(user);db.commit();db.refresh(user)
         user_id=user.id
