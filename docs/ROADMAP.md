@@ -78,7 +78,7 @@ The repository scanner and Admin approval workflow are implemented. A separate w
 - [x] Validated structured production package: characters, scenes, prompts, voiceover, music and render spec
 - [x] User Site production package viewer and Admin stage visibility
 - [ ] Image generation adapters and character reference asset generation
-- [ ] Video generation adapters and scene clip generation
+- [x] Google Veo image-to-video adapter and owner-triggered scene clip generation
 - [ ] TTS, dialogue alignment and lip-sync
 - [ ] FFmpeg assembly, captions, audio mix, MP4 export and media QC
 
@@ -93,3 +93,16 @@ The current successful state is preproduction_complete / plan_ready only. It doe
 - [x] Private MediaAsset storage and owner-checked image retrieval
 - [x] Mobile User Site image gallery and resumable retry of incomplete assets
 - [ ] Reference-image-conditioned scene generation and provider-specific advanced controls
+
+
+### Scene video generation (Google Veo)
+
+- [x] Admin-registerable Google Gemini provider model with capability `video`
+- [x] Explicit owner action to queue scene clip generation after storyboard images are ready
+- [x] Uses each generated scene keyframe as an image-to-video reference
+- [x] Separate video worker with bounded operation polling and per-scene progress
+- [x] Private MP4 storage, owner-only inline preview, retry skips completed clips
+- [ ] Live Veo API validation and production worker deployment
+- [ ] Multi-provider video adapters, TTS, lip-sync, FFmpeg assembly and final MP4 export
+
+This stage creates up to 6 independent 8-second 720p scene clips per job using Google Veo. It does not concatenate clips or create a final edited film. Veo usage can incur provider charges. Configure an enabled `google_gemini` provider and an enabled model whose identifier is a supported `veo-*` model and capability is `video`. The video worker must have outbound access to the Gemini API and private upload storage. The API integration has not been live-tested with billing-enabled credentials.
