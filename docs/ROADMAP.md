@@ -20,7 +20,7 @@
 
 ## Stage 3 — Skills
 - [x] Skill registry database and Admin Panel metadata/content registration
-- [ ] Secure SKILL.md and ZIP upload pipeline
+- [x] Secure SKILL.md and ZIP upload pipeline (no extraction/execution; path, symlink, entry, size and compression checks)
 - [ ] Archive/path validation and prompt-injection boundaries
 - [ ] Project skill attachment, planning, and output validation
 
