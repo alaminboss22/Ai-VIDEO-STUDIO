@@ -34,6 +34,8 @@ Use a production database URL, `SESSION_COOKIE_SECURE=true`, HTTPS, a private en
 - `GET/POST /api/conversations`
 - `GET/POST /api/conversations/{id}/messages`
 - `POST /api/files/upload`, `GET /api/files`, `GET /api/files/{id}` (authenticated private uploads)
+- `GET /api/skills` (active Skill catalogue)
+- `POST /api/video-jobs`, `GET /api/video-jobs` (owner-scoped production requests)
 
 ## Admin API
 
@@ -50,4 +52,4 @@ Only users provisioned with the `admin` role can access admin routes. Public reg
 
 ## Current implementation boundary
 
-The User Site persists accounts, projects, conversations, and messages. The Admin Panel manages provider configuration, model catalogue records, Skills metadata/content, registered GitHub repositories, users, jobs and audit records. OpenAI and Google Gemini have live credential checks using bounded HTTP requests; test results are sanitized and audit-logged. Other providers can be configured but their live test adapters are not implemented yet. Admin can upload `.md` or `.zip` Skills; the importer requires exactly one `SKILL.md`, checks archive paths, symlinks, entry count, compressed/uncompressed size and compression ratio, and reads the Markdown without extracting or executing package files. LLM chat generation, video/audio generation, GitHub tool scanning/execution, and background video rendering still require their dedicated adapters/workers.
+The User Site persists accounts, projects, conversations, and messages. The Admin Panel manages provider configuration, model catalogue records, Skills metadata/content, registered GitHub repositories, users, jobs and audit records. OpenAI and Google Gemini have live credential checks using bounded HTTP requests; test results are sanitized and audit-logged. Other providers can be configured but their live test adapters are not implemented yet. Admin can upload `.md` or `.zip` Skills; the importer requires exactly one `SKILL.md`, checks archive paths, symlinks, entry count, compressed/uncompressed size and compression ratio, and reads the Markdown without extracting or executing package files. The User Site can select an active Skill and create owner-scoped video job records with project, Skill, reasoning level, and model preference. These jobs deliberately remain `awaiting_engine`; no worker consumes them yet, so no video is falsely reported as generating. LLM chat generation, video/audio generation, GitHub tool scanning/execution, and background video rendering still require their dedicated adapters/workers.
