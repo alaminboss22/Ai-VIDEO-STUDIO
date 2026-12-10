@@ -63,3 +63,40 @@ def test_video_job_rejects_unknown_skill():
         "skill_id":str(uuid4())
     },headers={"X-CSRF-Token":csrf})
     assert response.status_code==404
+
+def test_agent_respond_uses_enabled_admin_model(monkeypatch):
+    from app.database import SessionLocal
+    from app.models import ApiProvider,AiModel,Conversation
+    from app.agent import runtime
+    from app.agent.runtime import GenerationResult
+    from app.provider_crypto import decrypt_secret
+    from app import provider_crypto
+    monkeypatch.setattr(provider_crypto,"decrypt_secret",lambda value:"test-api-key")
+    monkeypatch.setattr(runtime,"generate_text",lambda provider,key,model,messages,reasoning:
+        GenerationResult("Storyboard ready.",provider,model,10,5))
+    client=TestClient(app)
+    registered=client.post("/api/auth/register",json={
+        "email":f"{uuid4().hex}@example.com","password":"a-long-test-password-123","display_name":"Director"
+    })
+    assert registered.status_code==201
+    csrf=registered.json()["csrf_token"]
+    conversation=client.post("/api/conversations",json={"title":"Film plan"},
+                             headers={"X-CSRF-Token":csrf})
+    assert conversation.status_code==201
+    with SessionLocal() as db:
+        provider=ApiProvider(provider="openai",display_name="OpenAI",
+            api_key_encrypted="encrypted-test",api_key_masked="••••1234",enabled=True)
+        db.add(provider);db.commit();db.refresh(provider)
+        model=AiModel(provider_id=provider.id,model_key="gpt-test",
+            display_name="Test GPT",capability="text",enabled=True)
+        db.add(model);db.commit();db.refresh(model)
+        model_id=model.id
+    response=client.post("/api/agent/respond",json={
+        "conversation_id":conversation.json()["id"],
+        "prompt":"Make a short animation about a tiny moon.",
+        "model_preference":model_id,"reasoning_level":"high"
+    },headers={"X-CSRF-Token":csrf})
+    assert response.status_code==200,response.text
+    assert response.json()["message"]["content"]=="Storyboard ready."
+    assert response.json()["provider"]=="openai"
+    assert "api_key" not in response.text.lower()
