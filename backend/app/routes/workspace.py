@@ -316,6 +316,34 @@ def list_user_tool_jobs(db:DbSession,user:CurrentUser):
              "created_at":job.created_at,"started_at":job.started_at,"finished_at":job.finished_at}
             for job,tool in rows]
 
+@router.post("/video-jobs/{job_id}/render",status_code=202)
+def queue_final_render(job_id:str,db:DbSession,user:CurrentUser,_csrf:CsrfSession):
+    job=db.scalar(select(VideoJob).where(VideoJob.id==job_id,VideoJob.owner_id==user.id))
+    if not job:
+        raise HTTPException(404,detail="Video job not found")
+    if not isinstance(job.plan_json,dict):
+        raise HTTPException(409,detail="Create a production plan before final rendering")
+    if job.status not in {"videos_ready","audio_ready","rendered","failed"}:
+        raise HTTPException(409,detail="Wait until scene video clips are ready before final rendering")
+    if job.status=="failed" and job.stage!="render_failed":
+        raise HTTPException(409,detail="Only final-render failures can be retried")
+    assets=job.plan_json.get("generated_assets") or []
+    clips=[a for a in assets if a.get("kind")=="scene_video"]
+    if not clips:
+        raise HTTPException(409,detail="Generate scene video clips before final export")
+    if any(a.get("kind")=="final_video" for a in assets) and job.status=="rendered":
+        raise HTTPException(409,detail="A final MP4 has already been rendered")
+    job.status="queued_render"
+    job.stage="queued_final_render"
+    job.progress=80
+    job.error_message=None
+    job.finished_at=None
+    db.add(AuditLog(actor_user_id=user.id,action="video_job.render_queued",
+        target_type="video_job",target_id=job.id,details_json={"scene_clips":len(clips)}))
+    db.commit()
+    return {"ok":True,"id":job.id,"status":job.status,"stage":job.stage}
+
+
 @router.post("/video-jobs/{job_id}/generate-audio",status_code=202)
 def queue_audio_generation(job_id:str,db:DbSession,user:CurrentUser,_csrf:CsrfSession):
     job=db.scalar(select(VideoJob).where(VideoJob.id==job_id,VideoJob.owner_id==user.id))
