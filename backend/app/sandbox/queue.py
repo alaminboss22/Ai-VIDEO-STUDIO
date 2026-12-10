@@ -2,11 +2,31 @@
 
 Only import/run this module from a dedicated worker process with Docker access.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from app.models import ToolExecutionJob, GithubTool, GithubRepository
 from app.sandbox.worker import execute_approved_python_tool
+
+STALE_JOB_SECONDS = 120
+
+def recover_stale_jobs(db: Session, *, now=None):
+    """Mark abandoned claims interrupted; never auto-requeue uncertain executions."""
+    now = now or datetime.now(timezone.utc)
+    cutoff = now - timedelta(seconds=STALE_JOB_SECONDS)
+    rows = db.scalars(select(ToolExecutionJob).where(
+        ToolExecutionJob.status == "running",
+        ToolExecutionJob.started_at < cutoff,
+    )).all()
+    for job in rows:
+        job.status = "interrupted"
+        job.stage = "interrupted"
+        job.progress = 100
+        job.error_message = "Worker stopped unexpectedly; review before retrying"
+        job.finished_at = now
+    if rows:
+        db.commit()
+    return len(rows)
 
 def claim_one(db: Session):
     candidate = db.scalar(select(ToolExecutionJob).where(
