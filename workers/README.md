@@ -41,3 +41,26 @@ The worker is a callable queue consumer, not a continuously running daemon yet.
 No automatic polling, broker, retry policy, cancellation of running containers,
 or live Docker execution has been enabled. Keep `SANDBOX_ENABLED=false` until
 a separate worker host has Docker and a trusted immutable image digest.
+
+
+## Automatic queue polling
+
+The persistent consumer now has a long-running entry point. From the backend
+directory, start it as a separate service/process:
+
+```bash
+python -m app.sandbox.queue_worker
+```
+
+It polls the database queue, atomically claims one queued job, validates current
+Admin approval, and hands the tool to the isolated Docker runner. It handles
+SIGINT/SIGTERM for graceful shutdown and sleeps between empty polls. Set
+`WORKER_POLL_SECONDS=2` (or another value between 0.5 and 60) to tune polling.
+The API process must not run this module and must not have Docker socket access.
+
+Tool jobs expose progress stages: queued, starting, validating, running_sandbox,
+completed, or failed. Progress is an approximate stage indicator, not a
+percentage streamed from inside the script. A process crash after claim can
+leave a job in running state; automatic lease recovery/retry and live container
+cancellation are not yet implemented. Keep sandbox disabled until a separate
+worker host is provisioned with Docker and a trusted preloaded immutable image.
