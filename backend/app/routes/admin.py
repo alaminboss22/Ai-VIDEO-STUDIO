@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from app.admin_security import require_admin
 from app.dependencies import DbSession, require_csrf
-from app.models import ApiProvider, AuditLog, Project, User, VideoJob, AiModel, Skill, GithubRepository
+from app.models import ApiProvider, AuditLog, Project, User, VideoJob, AiModel, Skill, GithubRepository, GithubTool
 from app.provider_crypto import encrypt_secret, mask_secret
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -186,3 +186,69 @@ def list_jobs(db: DbSession, admin: Admin, limit: int = 100):
     rows=db.scalars(select(VideoJob).order_by(VideoJob.created_at.desc()).limit(max(1,min(limit,200)))).all()
     return [{"id":j.id,"owner_id":j.owner_id,"project_id":j.project_id,"status":j.status,
              "progress":j.progress,"created_at":j.created_at} for j in rows]
+
+
+@router.post("/github/repositories/{repository_id}/scan")
+def scan_github_repository(repository_id: str, db: DbSession, admin: Admin, _csrf=Depends(require_csrf)):
+    from app.github_scanner import scan_repository, GithubScanError
+    from app.settings import settings
+    repo = db.get(GithubRepository, repository_id)
+    if not repo:
+        raise HTTPException(status_code=404, detail="Repository not found")
+    try:
+        detected = scan_repository(repo.full_name, repo.default_branch, settings.github_token or None)
+    except GithubScanError as exc:
+        repo.scan_status = "failed"
+        db.add(AuditLog(actor_user_id=admin.id, action="github.repository.scan_failed",
+            target_type="github_repository", target_id=repo.full_name, details_json={}))
+        db.commit()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    existing = {tool.file_path: tool for tool in db.scalars(
+        select(GithubTool).where(GithubTool.repository_id == repo.id)).all()}
+    for item in detected:
+        tool = existing.get(item["file_path"])
+        manifest = {"kind":item["kind"],"size_bytes":item["size_bytes"]}
+        if tool:
+            changed = tool.blob_sha != item["blob_sha"]
+            tool.tool_name=item["tool_name"]
+            tool.blob_sha=item["blob_sha"]
+            tool.language=item["language"]
+            tool.manifest_json=manifest
+            if changed:
+                tool.review_status="pending_review"
+                tool.enabled=False
+        else:
+            db.add(GithubTool(repository_id=repo.id,tool_name=item["tool_name"],
+                file_path=item["file_path"],blob_sha=item["blob_sha"],language=item["language"],
+                manifest_json=manifest,review_status="pending_review",enabled=False))
+    repo.scan_status="complete"
+    repo.last_scanned_at=datetime.now(timezone.utc)
+    db.add(AuditLog(actor_user_id=admin.id,action="github.repository.scan",
+        target_type="github_repository",target_id=repo.full_name,details_json={"detected":len(detected)}))
+    db.commit()
+    return {"ok":True,"detected":len(detected),"tools":detected}
+
+@router.get("/github/repositories/{repository_id}/tools")
+def list_github_tools(repository_id: str, db: DbSession, admin: Admin):
+    repo=db.get(GithubRepository,repository_id)
+    if not repo:
+        raise HTTPException(status_code=404,detail="Repository not found")
+    rows=db.scalars(select(GithubTool).where(GithubTool.repository_id==repo.id).order_by(GithubTool.file_path)).all()
+    return [{"id":t.id,"tool_name":t.tool_name,"file_path":t.file_path,"blob_sha":t.blob_sha,
+        "language":t.language,"kind":(t.manifest_json or {}).get("kind"),
+        "review_status":t.review_status,"enabled":t.enabled} for t in rows]
+
+@router.post("/github/tools/{tool_id}/review")
+def review_github_tool(tool_id: str, payload: dict, db: DbSession, admin: Admin, _csrf=Depends(require_csrf)):
+    decision=payload.get("decision") if isinstance(payload,dict) else None
+    if decision not in {"approve","reject"}:
+        raise HTTPException(status_code=422,detail="Decision must be approve or reject")
+    tool=db.get(GithubTool,tool_id)
+    if not tool:
+        raise HTTPException(status_code=404,detail="GitHub tool not found")
+    tool.review_status="approved" if decision=="approve" else "rejected"
+    tool.enabled=decision=="approve"
+    db.add(AuditLog(actor_user_id=admin.id,action="github.tool."+decision,
+        target_type="github_tool",target_id=tool.id,details_json={"path":tool.file_path,"execution":"not_enabled"}))
+    db.commit()
+    return {"ok":True,"id":tool.id,"review_status":tool.review_status,"execution_enabled":False}
