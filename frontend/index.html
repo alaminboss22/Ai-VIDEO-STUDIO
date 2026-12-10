@@ -27,7 +27,7 @@
       <header class="topbar">
         <button class="icon-button mobile-menu" id="menuToggle" aria-label="Open navigation">☰</button>
         <div class="breadcrumb">Studio <span>/</span> New creation</div>
-        <div class="top-actions"><span class="api-status"><i></i> API <b id="apiStatus">Checking…</b></span><button class="icon-button" aria-label="Settings">⚙</button></div>
+        <div class="top-actions"><button type="button" class="icon-button preference-button" data-theme-toggle aria-label="Change theme" title="Change theme">◐</button><button type="button" class="icon-button preference-button" data-haptics-toggle aria-label="Toggle haptic feedback" aria-pressed="false" title="Haptic feedback off">♧</button><span class="api-status"><i></i> API <b id="apiStatus">Checking…</b></span><button class="icon-button" aria-label="Settings">⚙</button></div>
       </header>
 
       <section class="welcome">
@@ -78,6 +78,6 @@
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js" defer></script>
+  <script src="./theme.js" defer></script><script src="./haptics.js" defer></script><script src="./waveform.js" defer></script><script src="./app.js" defer></script>
 </body>
 </html>

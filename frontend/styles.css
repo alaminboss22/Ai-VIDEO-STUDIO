@@ -16,3 +16,27 @@
 .generated-video video{display:block;width:100%;aspect-ratio:9/16;max-height:420px;background:#08090c;object-fit:contain}.generate-video-button{margin:10px 0 0 8px}
 
 .generated-audio audio{display:block;width:100%;max-width:520px;margin-top:8px}.generated-audio{min-width:220px}.generate-audio-button{margin:10px 0 0 8px}
+
+
+/* Minimalist AI Studio design system */
+:root{color-scheme:dark;--bg:#101114;--panel:#17191e;--panel2:#1d2026;--line:#2a2d35;--text:#f3f4f6;--muted:#a1a5af;--muted-2:#777d89;--accent:#b8a7ef;--accent-strong:#9b87df;--surface-hover:#22242b;--shadow:0 18px 50px rgba(0,0,0,.18)}
+:root[data-theme="light"]{color-scheme:light;--bg:#f7f8fa;--panel:#fff;--panel2:#f1f3f6;--line:#e4e7ec;--text:#20232a;--muted:#656d79;--muted-2:#8a919c;--accent:#7257c5;--accent-strong:#5d43b0;--surface-hover:#eceff3;--shadow:0 18px 50px rgba(24,32,48,.08)}
+@media(prefers-color-scheme:light){:root[data-theme="system"]{color-scheme:light;--bg:#f7f8fa;--panel:#fff;--panel2:#f1f3f6;--line:#e4e7ec;--text:#20232a;--muted:#656d79;--muted-2:#8a919c;--accent:#7257c5;--accent-strong:#5d43b0;--surface-hover:#eceff3;--shadow:0 18px 50px rgba(24,32,48,.08)}}
+body{background:var(--bg);color:var(--text);transition:background .18s ease,color .18s ease}
+.preference-button{width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--muted);font-size:15px;cursor:pointer}
+.preference-button:hover,.preference-button.is-enabled{border-color:var(--accent);color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sidebar,.topbar,.composer,.workspace-card,.quick-card,.panel,.stat,.login-card,.auth-card{background-color:var(--panel);border-color:var(--line)}
+.nav-item,.nav,.tool-button,.icon-button{color:var(--muted)}
+.nav-item.active,.nav.active,.nav-item:hover,.nav:hover{background:var(--surface-hover);color:var(--text)}
+.welcome p,.quick-card small,.workflow-step small,.assistant-message p,.composer-note,.empty-recent,.sidebar-bottom small,.muted,.stat small,.data-row small{color:var(--muted)}
+.composer{box-shadow:var(--shadow)}
+.composer textarea,.auth-card input,input,select{color:var(--text)}
+.audio-visualizer{display:grid;grid-template-columns:1fr;gap:7px;padding:9px 10px 2px}
+.waveform{height:30px;display:flex;align-items:center;gap:3px;overflow:hidden;color:var(--accent)}
+.waveform i{display:block;flex:1;min-width:2px;height:calc(var(--bar)*100%);max-height:26px;border-radius:5px;background:currentColor;opacity:.45;transform-origin:center;transition:opacity .15s ease}
+.audio-visualizer.is-playing .waveform i{opacity:.85;animation:wave-pulse .7s ease-in-out infinite alternate;animation-delay:calc(var(--bar)*-.35s)}
+.audio-visualizer.is-playing .waveform i:nth-child(3n){animation-duration:.48s}
+.audio-player-slot audio{display:block;width:100%;max-width:100%;height:34px}
+@keyframes wave-pulse{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
