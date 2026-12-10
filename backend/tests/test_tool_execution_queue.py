@@ -45,7 +45,9 @@ def test_user_cannot_queue_unapproved_tool():
 
 def test_queue_claim_is_single_winner():
     with SessionLocal() as db:
-        user=User(email=f"{uuid4().hex}@example.com",password_hash="test-hash",display_name="Queue Test",role="user")\n        db.add(user);db.commit();db.refresh(user)\n        user_id=user.id
+        user=User(email=f"{uuid4().hex}@example.com",password_hash="test-hash",display_name="Queue Test",role="user")
+        db.add(user);db.commit();db.refresh(user)
+        user_id=user.id
         repo=GithubRepository(full_name="sample/claim-repo",default_branch="main",is_active=True)
         db.add(repo);db.commit();db.refresh(repo)
         tool=GithubTool(repository_id=repo.id,tool_name="claim",file_path="claim.py",
