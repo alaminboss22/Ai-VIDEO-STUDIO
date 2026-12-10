@@ -80,6 +80,17 @@ def download_file(asset_id:str,db:DbSession,user:CurrentUser):
     if not target.is_file(): raise HTTPException(404,detail="Stored file is missing")
     return FileResponse(target,media_type=asset.mime_type,filename=asset.filename)
 
+@router.get("/files/{asset_id}/preview")
+def preview_file(asset_id:str,db:DbSession,user:CurrentUser):
+    asset=db.scalar(select(MediaAsset).where(MediaAsset.id==asset_id,MediaAsset.owner_id==user.id))
+    if not asset: raise HTTPException(404,detail="File not found")
+    if not asset.mime_type.startswith("image/"):
+        raise HTTPException(415,detail="Only image assets can be previewed")
+    target=Path(settings.upload_dir)/asset.storage_key
+    if not target.is_file(): raise HTTPException(404,detail="Stored file is missing")
+    return FileResponse(target,media_type=asset.mime_type,
+                        filename=asset.filename,content_disposition_type="inline")
+
 @router.get("/skills")
 def list_available_skills(db:DbSession,user:CurrentUser):
     rows=db.scalars(select(Skill).where(Skill.is_active.is_(True)).order_by(Skill.name.asc())).all()
