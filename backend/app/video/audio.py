@@ -113,12 +113,13 @@ def _store_audio(db: Session, job: VideoJob, raw: bytes, task: dict):
     db.flush()
     entry = {"asset_id": asset.id, "url": f"/api/files/{asset.id}/audio", "filename": filename,
         "mime_type": "audio/wav", "size_bytes": len(raw), "kind": kind, "index": index}
+    duration = _audio_duration(raw)
+    entry.update({"transcript": task["text"], "duration_seconds": round(duration, 3),
+        "word_timings": _estimate_word_timings(task["text"], duration),
+        "timing_type": "estimated_duration_weighted"})
     if kind != "voiceover":
-        duration = _audio_duration(raw)
         entry.update({"line_index": task["line_index"], "speaker": task["speaker"],
-            "voice": task["voice"], "transcript": task["text"], "duration_seconds": round(duration, 3),
-            "word_timings": _estimate_word_timings(task["text"], duration),
-            "timing_type": "estimated_duration_weighted", "lip_sync_status": "timing_prepared_not_rendered"})
+            "voice": task["voice"], "lip_sync_status": "timing_prepared_not_rendered"})
     return entry
 
 
