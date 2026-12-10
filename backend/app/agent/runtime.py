@@ -27,7 +27,9 @@ def generate_text(provider: str, api_key: str, model: str, messages: list[dict],
             "messages": messages,
             "max_completion_tokens": MAX_OUTPUT_TOKENS,
         }
-        if reasoning_level in ("low", "medium", "high"):
+        # reasoning_effort is supported by OpenAI reasoning model families,
+        # not by every chat-completions model.
+        if model.lower().startswith(("o1", "o3", "o4", "gpt-5")):
             body["reasoning_effort"] = reasoning_level
         try:
             response = httpx.post(
@@ -69,10 +71,14 @@ def generate_text(provider: str, api_key: str, model: str, messages: list[dict],
             else:
                 contents.append({"role": "model" if role == "assistant" else "user",
                                  "parts": [{"text": text}]})
-        body = {
-            "contents": contents,
-            "generationConfig": {"maxOutputTokens": MAX_OUTPUT_TOKENS},
-        }
+        generation_config = {"maxOutputTokens": MAX_OUTPUT_TOKENS}
+        # Gemini 2.5 models expose a thinking budget; avoid sending this
+        # model-specific field to models that do not advertise that family.
+        if "2.5" in model.lower():
+            generation_config["thinkingConfig"] = {
+                "thinkingBudget": {"low": 1024, "medium": 8192, "high": 16384}.get(reasoning_level, 8192)
+            }
+        body = {"contents": contents, "generationConfig": generation_config}
         if system_parts:
             body["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
         try:
