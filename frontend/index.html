@@ -68,8 +68,9 @@
               <input id="fileInput" type="file" accept="image/*,audio/*,video/*,.md,.txt,.pdf,.zip" multiple hidden>
               <button type="button" class="tool-button model-button" id="modelButton">◈ <span id="modelLabel">Auto model</span>⌄</button>
               <button type="button" class="tool-button" id="reasoningButton">◉ <span id="reasoningLabel">Medium</span>⌄</button>
+              <select class="tool-select" id="skillSelect" aria-label="Production Skill"><option value="">No Skill</option></select>
             </div>
-            <button class="send-button" type="submit" aria-label="Send message">↑</button>
+            <div class="composer-submit-actions"><button type="button" class="queue-button" id="queueVideoButton">Create video job</button><button class="send-button" type="submit" aria-label="Send message">↑</button></div>
           </div>
         </div>
         <div class="composer-note">AI can make mistakes. Review your production plan before generation.</div>
