@@ -124,3 +124,8 @@ Provider API note: Google retired the Gemini Developer API Veo model family in O
 - [ ] Live Google Cloud credential test and worker deployment
 
 This stage requires `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, and Google Cloud Application Default Credentials on the video worker. Configure an enabled Admin provider with ID `google_vertex` and an enabled `gemini-3.8-flash-tts` model with capability `audio`. The current implementation uses the `Kore` voice with narration/dialogue style instructions; it does not yet align audio to scene video or mix a finished soundtrack.
+
+
+- [x] FFmpeg final timeline assembly: concatenate scene clips, mix narration/dialogue and optional uploaded soundtrack, export private H.264/AAC MP4.
+- [ ] Actual phoneme/viseme alignment and character lip-sync animation.
+- [ ] Subtitle generation, transitions, sound effects, and final media QC automation.
