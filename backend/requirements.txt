@@ -9,3 +9,6 @@ email-validator>=2.2,<3
 pytest>=8,<9
 httpx>=0.27,<1
 python-multipart>=0.0.20,<1
+
+# PostgreSQL driver for dedicated worker/API deployments
+psycopg[binary]>=3.2,<4
