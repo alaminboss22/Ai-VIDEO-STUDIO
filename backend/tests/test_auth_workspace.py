@@ -18,6 +18,9 @@ def test_register_create_project_and_logout():
     project=client.post("/api/projects",json={"name":"First Film"},headers={"X-CSRF-Token":csrf})
     assert project.status_code==201
     assert project.json()["name"]=="First Film"
+    uploaded=client.post("/api/files/upload",files={"file":("reference.txt",b"story reference","text/plain")},headers={"X-CSRF-Token":csrf})
+    assert uploaded.status_code==201
+    assert client.get("/api/files").status_code==200
     assert client.get("/api/auth/me").status_code==200
     assert client.post("/api/auth/logout",headers={"X-CSRF-Token":csrf}).status_code==204
     assert client.get("/api/auth/me").status_code==401
