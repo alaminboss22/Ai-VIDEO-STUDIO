@@ -8,6 +8,7 @@ from app.sandbox.worker_health import write_heartbeat
 from app.settings import settings
 from app.video.pipeline import run_one_video_job
 from app.video.images import run_one_image_job
+from app.video.videos import run_one_video_clip_job
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("video-worker")
@@ -41,7 +42,7 @@ def main():
                 _heartbeat("working")
                 db = SessionLocal()
                 try:
-                    result = run_one_image_job(db) or run_one_video_job(db)
+                    result = run_one_video_clip_job(db) or run_one_image_job(db) or run_one_video_job(db)
                     if result:
                         log.info("video_job_finished id=%s status=%s stage=%s",
                                  result["id"], result["status"], result["stage"])
