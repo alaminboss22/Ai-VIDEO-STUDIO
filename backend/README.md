@@ -86,3 +86,13 @@ operators should inspect it before retrying.
 Opt-in live Docker tests are documented in workers/README.md. They require a
 preloaded immutable image digest and are intentionally excluded from ordinary
 CI and public API deployment.
+
+### Dedicated worker deployment and observability
+
+See workers/README.md for the systemd unit, protected worker environment template, host preflight checks, and isolated-VM deployment sequence.
+
+Admin-only monitoring endpoints:
+- GET /api/admin/worker/health — latest worker heartbeat and lightweight process resource snapshot.
+- GET /api/admin/tool-jobs/{job_id}/logs — persisted execution lifecycle events from the audit log.
+
+The worker must run on a dedicated Docker host. Its Docker group membership is effectively root-equivalent; do not grant Docker socket access to the public API service or to tool containers.
