@@ -91,6 +91,17 @@ def preview_file(asset_id:str,db:DbSession,user:CurrentUser):
     return FileResponse(target,media_type=asset.mime_type,
                         filename=asset.filename,content_disposition_type="inline")
 
+@router.get("/files/{asset_id}/video")
+def preview_video_file(asset_id:str,db:DbSession,user:CurrentUser):
+    asset=db.scalar(select(MediaAsset).where(MediaAsset.id==asset_id,MediaAsset.owner_id==user.id))
+    if not asset: raise HTTPException(404,detail="File not found")
+    if asset.mime_type!="video/mp4":
+        raise HTTPException(415,detail="Only MP4 video assets can be previewed")
+    target=Path(settings.upload_dir)/asset.storage_key
+    if not target.is_file(): raise HTTPException(404,detail="Stored file is missing")
+    return FileResponse(target,media_type="video/mp4",filename=asset.filename,
+                        content_disposition_type="inline")
+
 @router.get("/skills")
 def list_available_skills(db:DbSession,user:CurrentUser):
     rows=db.scalars(select(Skill).where(Skill.is_active.is_(True)).order_by(Skill.name.asc())).all()
@@ -139,6 +150,30 @@ def queue_video_images(job_id:str,db:DbSession,user:CurrentUser,_csrf:CsrfSessio
     job.finished_at=None
     db.add(AuditLog(actor_user_id=user.id,action="video_job.images_queued",
         target_type="video_job",target_id=job.id,details_json={}))
+    db.commit()
+    return {"ok":True,"id":job.id,"status":job.status,"stage":job.stage}
+
+@router.post("/video-jobs/{job_id}/generate-video",status_code=202)
+def queue_video_clips(job_id:str,db:DbSession,user:CurrentUser,_csrf:CsrfSession):
+    job=db.scalar(select(VideoJob).where(VideoJob.id==job_id,VideoJob.owner_id==user.id))
+    if not job:
+        raise HTTPException(404,detail="Video job not found")
+    if not isinstance(job.plan_json,dict):
+        raise HTTPException(409,detail="Create a production plan before generating video clips")
+    if job.status not in {"images_ready","failed"}:
+        raise HTTPException(409,detail="Generate scene images first, or wait for the current stage to finish")
+    if job.status=="failed" and job.stage!="video_generation_failed":
+        raise HTTPException(409,detail="Only video-generation failures can be retried")
+    scene_refs=[a for a in (job.plan_json.get("generated_assets") or []) if a.get("kind")=="scene"]
+    if not scene_refs:
+        raise HTTPException(409,detail="Generate scene keyframe images before creating video clips")
+    job.status="queued_video"
+    job.stage="queued_video_generation"
+    job.progress=68
+    job.error_message=None
+    job.finished_at=None
+    db.add(AuditLog(actor_user_id=user.id,action="video_job.clips_queued",
+        target_type="video_job",target_id=job.id,details_json={"scene_keyframes":len(scene_refs)}))
     db.commit()
     return {"ok":True,"id":job.id,"status":job.status,"stage":job.stage}
 
