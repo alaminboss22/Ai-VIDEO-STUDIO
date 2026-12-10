@@ -72,3 +72,36 @@ def test_cancellation_rejects_untrusted_container_id(tmp_path, monkeypatch):
     monkeypatch.setattr(docker_runner.subprocess, "run",
         lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not kill arbitrary target")))
     assert docker_runner._kill_cidfile_container("/usr/bin/docker", str(cid)) is False
+
+
+def test_runner_cancels_its_container_when_callback_requests_stop(tmp_path, monkeypatch):
+    monkeypatch.setattr(docker_runner.shutil, "which", lambda name: "/usr/bin/docker")
+    killed = []
+    class KillResult:
+        returncode = 0
+    monkeypatch.setattr(docker_runner.subprocess, "run",
+        lambda command, **kwargs: (killed.append(command), KillResult())[1])
+    class Process:
+        returncode = 0
+        calls = 0
+        def communicate(self, timeout=None):
+            self.calls += 1
+            if self.calls == 1:
+                raise docker_runner.subprocess.TimeoutExpired("docker run", timeout)
+            return ("", "")
+    def fake_popen(command, **kwargs):
+        cid_path = command[command.index("--cidfile") + 1]
+        with open(cid_path, "w", encoding="ascii") as stream:
+            stream.write("abcdef0123456789abcdef0123456789")
+        return Process()
+    monkeypatch.setattr(docker_runner.subprocess, "Popen", fake_popen)
+    try:
+        docker_runner.run_python_tool(
+            b"print('never')", {},
+            image="registry.example/sandbox@sha256:" + "a"*64,
+            cancel_check=lambda: True,
+        )
+        assert False, "expected cancellation"
+    except docker_runner.SandboxCancelled:
+        pass
+    assert killed == [["/usr/bin/docker", "kill", "abcdef0123456789abcdef0123456789"]]
