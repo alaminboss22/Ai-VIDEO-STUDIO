@@ -22,6 +22,7 @@ def test_register_create_project_and_logout():
     assert uploaded.status_code==201
     assert client.get("/api/files").status_code==200
     assert client.get("/api/auth/me").status_code==200
+    assert client.get("/api/admin/overview").status_code==403
     assert client.post("/api/auth/logout",headers={"X-CSRF-Token":csrf}).status_code==204
     assert client.get("/api/auth/me").status_code==401
 
