@@ -70,6 +70,22 @@ def _kill_cidfile_container(docker_binary: str, cid_path: str) -> bool:
     except (OSError, subprocess.TimeoutExpired):
         return False
 
+def _stop_docker_run(process, docker_binary: str, cid_path: str) -> bool:
+    """Repeatedly target this invocation's cidfile while Docker is creating the container."""
+    deadline = time.monotonic() + 5
+    finished = None
+    while time.monotonic() < deadline:
+        _kill_cidfile_container(docker_binary, cid_path)
+        try:
+            finished = process.communicate(timeout=0.2)
+            return True
+        except subprocess.TimeoutExpired:
+            continue
+    if process.poll() is None:
+        process.kill()
+        process.communicate()
+    return False
+
 def run_python_tool(source: bytes, input_data: dict, *, image: str = "python:3.12-alpine",
                     docker_binary: str = "docker", cancel_check=None) -> SandboxResult:
     if not isinstance(source, bytes) or not source or len(source) > MAX_SOURCE_BYTES:
@@ -117,20 +133,11 @@ def run_python_tool(source: bytes, input_data: dict, *, image: str = "python:3.1
                     break
                 except subprocess.TimeoutExpired:
                     if cancel_check and cancel_check():
-                        _kill_cidfile_container(binary, cid_path)
-                        try:
-                            process.communicate(timeout=5)
-                        except subprocess.TimeoutExpired:
-                            process.kill()
-                            process.communicate()
+                        if not _stop_docker_run(process, binary, cid_path):
+                            raise SandboxError("Could not confirm sandbox container termination")
                         raise SandboxCancelled("Sandbox job was cancelled")
                     if time.monotonic() - started > MAX_WALL_SECONDS:
-                        _kill_cidfile_container(binary, cid_path)
-                        try:
-                            process.communicate(timeout=5)
-                        except subprocess.TimeoutExpired:
-                            process.kill()
-                            process.communicate()
+                        _stop_docker_run(process, binary, cid_path)
                         raise SandboxError("Sandbox exceeded the 15-second wall-clock limit")
             class Completed:
                 returncode = process.returncode
