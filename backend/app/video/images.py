@@ -109,7 +109,9 @@ def run_one_image_job(db: Session):
     model, provider = selected
     plan = dict(job.plan_json)
     generated = list(plan.get("generated_assets") or [])
-    tasks = _build_image_tasks(plan)
+    existing = {(item.get("kind"), item.get("index")) for item in generated}
+    tasks = [task for task in _build_image_tasks(plan)
+             if (task[0], task[1]) not in existing]
     db.add(AuditLog(actor_user_id=None, action="video_job.images_started",
         target_type="video_job", target_id=job.id,
         details_json={"image_count": len(tasks), "model": model.model_key}))
