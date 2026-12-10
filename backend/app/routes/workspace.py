@@ -315,3 +315,42 @@ def list_user_tool_jobs(db:DbSession,user:CurrentUser):
              "result":job.result_json,"error":job.error_message,"attempt_count":job.attempt_count,
              "created_at":job.created_at,"started_at":job.started_at,"finished_at":job.finished_at}
             for job,tool in rows]
+
+@router.post("/video-jobs/{job_id}/generate-audio",status_code=202)
+def queue_audio_generation(job_id:str,db:DbSession,user:CurrentUser,_csrf:CsrfSession):
+    job=db.scalar(select(VideoJob).where(VideoJob.id==job_id,VideoJob.owner_id==user.id))
+    if not job:
+        raise HTTPException(404,detail="Video job not found")
+    if not isinstance(job.plan_json,dict):
+        raise HTTPException(409,detail="Create a production plan before generating audio")
+    if job.status not in {"plan_ready","images_ready","videos_ready","audio_ready"}:
+        if not (job.status=="failed" and job.stage=="audio_generation_failed"):
+            raise HTTPException(409,detail="Wait for the current production stage or retry an audio-generation failure")
+    if not str(job.plan_json.get("voiceover") or "").strip() and not any(
+        str(scene.get("dialogue") or "").strip() for scene in job.plan_json.get("scenes",[])
+    ):
+        raise HTTPException(409,detail="The production plan has no narration or scene dialogue")
+    job.status="queued_audio"
+    job.stage="queued_audio_generation"
+    job.progress=60
+    job.error_message=None
+    job.finished_at=None
+    db.add(AuditLog(actor_user_id=user.id,action="video_job.audio_queued",
+        target_type="video_job",target_id=job.id,details_json={}))
+    db.commit()
+    return {"ok":True,"id":job.id,"status":job.status,"stage":job.stage}
+
+
+@router.get("/files/{asset_id}/audio")
+def preview_audio_file(asset_id:str,db:DbSession,user:CurrentUser):
+    asset=db.scalar(select(MediaAsset).where(MediaAsset.id==asset_id,MediaAsset.owner_id==user.id))
+    if not asset:
+        raise HTTPException(404,detail="File not found")
+    if asset.mime_type!="audio/wav":
+        raise HTTPException(415,detail="Only WAV audio assets can be previewed")
+    target=Path(settings.upload_dir)/asset.storage_key
+    if not target.is_file():
+        raise HTTPException(404,detail="Stored file is missing")
+    return FileResponse(target,media_type="audio/wav",filename=asset.filename,
+                        content_disposition_type="inline")
+
