@@ -78,3 +78,68 @@ class AuditLog(Base):
     target_id:Mapped[str]=mapped_column(String(100))
     details_json:Mapped[dict]=mapped_column(JSON,default=dict)
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
+
+class AiModel(Base):
+    __tablename__="ai_models"
+    id:Mapped[str]=mapped_column(String(36),primary_key=True,default=new_id)
+    provider_id:Mapped[str]=mapped_column(ForeignKey("api_providers.id",ondelete="CASCADE"),index=True)
+    model_key:Mapped[str]=mapped_column(String(120))
+    display_name:Mapped[str]=mapped_column(String(120))
+    capability:Mapped[str]=mapped_column(String(40),default="text")
+    enabled:Mapped[bool]=mapped_column(Boolean,default=True)
+    settings_json:Mapped[dict]=mapped_column(JSON,default=dict)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
+class Skill(Base):
+    __tablename__="skills"
+    id:Mapped[str]=mapped_column(String(36),primary_key=True,default=new_id)
+    owner_id:Mapped[str|None]=mapped_column(ForeignKey("users.id",ondelete="SET NULL"),nullable=True,index=True)
+    slug:Mapped[str]=mapped_column(String(120),unique=True,index=True)
+    name:Mapped[str]=mapped_column(String(160))
+    description:Mapped[str]=mapped_column(Text,default="")
+    version:Mapped[str]=mapped_column(String(40),default="1.0.0")
+    content:Mapped[str]=mapped_column(Text,default="")
+    source:Mapped[str]=mapped_column(String(30),default="upload")
+    is_active:Mapped[bool]=mapped_column(Boolean,default=True)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
+    updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc,onupdate=now_utc)
+class GithubRepository(Base):
+    __tablename__="github_repositories"
+    id:Mapped[str]=mapped_column(String(36),primary_key=True,default=new_id)
+    owner_id:Mapped[str|None]=mapped_column(ForeignKey("users.id",ondelete="SET NULL"),nullable=True,index=True)
+    full_name:Mapped[str]=mapped_column(String(200),unique=True,index=True)
+    default_branch:Mapped[str]=mapped_column(String(100),default="main")
+    is_active:Mapped[bool]=mapped_column(Boolean,default=True)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
+class GithubTool(Base):
+    __tablename__="github_tools"
+    id:Mapped[str]=mapped_column(String(36),primary_key=True,default=new_id)
+    repository_id:Mapped[str]=mapped_column(ForeignKey("github_repositories.id",ondelete="CASCADE"),index=True)
+    tool_name:Mapped[str]=mapped_column(String(160))
+    manifest_json:Mapped[dict]=mapped_column(JSON,default=dict)
+    enabled:Mapped[bool]=mapped_column(Boolean,default=False)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
+class MediaAsset(Base):
+    __tablename__="media_assets"
+    id:Mapped[str]=mapped_column(String(36),primary_key=True,default=new_id)
+    owner_id:Mapped[str]=mapped_column(ForeignKey("users.id",ondelete="CASCADE"),index=True)
+    project_id:Mapped[str|None]=mapped_column(ForeignKey("projects.id",ondelete="SET NULL"),nullable=True,index=True)
+    filename:Mapped[str]=mapped_column(String(255))
+    mime_type:Mapped[str]=mapped_column(String(120))
+    storage_key:Mapped[str]=mapped_column(String(500))
+    size_bytes:Mapped[int]=mapped_column(Integer,default=0)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
+class UsageLog(Base):
+    __tablename__="usage_logs"
+    id:Mapped[str]=mapped_column(String(36),primary_key=True,default=new_id)
+    user_id:Mapped[str|None]=mapped_column(ForeignKey("users.id",ondelete="SET NULL"),nullable=True,index=True)
+    provider:Mapped[str]=mapped_column(String(60))
+    model_key:Mapped[str]=mapped_column(String(120),default="")
+    input_units:Mapped[int]=mapped_column(Integer,default=0)
+    output_units:Mapped[int]=mapped_column(Integer,default=0)
+    estimated_cost:Mapped[str]=mapped_column(String(40),default="0")
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
+class SystemSetting(Base):
+    __tablename__="system_settings"
+    key:Mapped[str]=mapped_column(String(120),primary_key=True)
+    value_json:Mapped[dict]=mapped_column(JSON,default=dict)
+    updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc,onupdate=now_utc)
