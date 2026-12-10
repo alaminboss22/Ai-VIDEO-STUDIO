@@ -123,3 +123,16 @@ The preflight script refuses startup unless sandbox execution is explicitly enab
 The admin-only worker health endpoint reports heartbeat age, state, process RSS, load average, PID, platform and Python version. A heartbeat older than 45 seconds or a stopped worker is reported as stale/stopped. These are lightweight process/host indicators, not full Docker daemon or host capacity telemetry.
 
 Execution lifecycle events are written to Audit Logs. Admins can inspect one job's events at GET /api/admin/tool-jobs/{job_id}/logs. Inputs, source code, API keys and stdout/stderr are intentionally excluded from audit event details.
+
+## AI video pre-production worker
+
+The first video pipeline stage is implemented as a separate, non-Docker worker:
+
+    cd backend
+    python -m app.video.worker
+
+It atomically claims queued video jobs, selects an enabled OpenAI or Google Gemini text model configured in Admin, applies the selected active Skill as bounded untrusted workflow guidance, and creates a validated JSON production package containing the concept, logline, characters, scene-by-scene visual/image/video prompts, dialogue, voiceover, music direction, and render specification. It stores provider usage and audit events. Jobs move through queued, planning_script, planning_storyboard, and preproduction_complete; successful jobs are status plan_ready with progress 60. This progress does not mean a video file exists.
+
+The User Site can view the saved production package and scene prompts. Admin Jobs shows the current stage and plan title. Install the separate systemd service from workers/systemd/ai-video-production-worker.service and configure workers/deploy/video-worker.env.example. This worker needs outbound access to the configured AI provider and the shared database, but does not need Docker access. Keep it isolated from the public API process.
+
+Not yet implemented: image generation, video model adapters, TTS, lip-sync, compositing, FFmpeg rendering, MP4 storage/export, and final media quality checks. Never label a plan_ready job as rendered or expose a fake output URL.
