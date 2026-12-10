@@ -112,6 +112,8 @@ class GithubRepository(Base):
     full_name:Mapped[str]=mapped_column(String(200),unique=True,index=True)
     default_branch:Mapped[str]=mapped_column(String(100),default="main")
     is_active:Mapped[bool]=mapped_column(Boolean,default=True)
+    scan_status:Mapped[str]=mapped_column(String(30),default="not_scanned")
+    last_scanned_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
 class GithubTool(Base):
     __tablename__="github_tools"
@@ -119,6 +121,10 @@ class GithubTool(Base):
     repository_id:Mapped[str]=mapped_column(ForeignKey("github_repositories.id",ondelete="CASCADE"),index=True)
     tool_name:Mapped[str]=mapped_column(String(160))
     manifest_json:Mapped[dict]=mapped_column(JSON,default=dict)
+    file_path:Mapped[str]=mapped_column(String(500),default="")
+    blob_sha:Mapped[str]=mapped_column(String(64),default="")
+    language:Mapped[str]=mapped_column(String(40),default="unknown")
+    review_status:Mapped[str]=mapped_column(String(30),default="pending_review",index=True)
     enabled:Mapped[bool]=mapped_column(Boolean,default=False)
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
 class MediaAsset(Base):
