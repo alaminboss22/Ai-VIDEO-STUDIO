@@ -67,3 +67,15 @@ class VideoJobOutput(BaseModel):
     created_at:datetime
     updated_at:datetime
     model_config=ConfigDict(from_attributes=True)
+
+class AgentRespondInput(BaseModel):
+    conversation_id:str
+    prompt:str=Field(min_length=1,max_length=12000)
+    skill_id:str|None=None
+    model_preference:str=Field(default="auto",max_length=120)
+    reasoning_level:str=Field(default="medium",pattern="^(low|medium|high)$")
+class AgentRespondOutput(BaseModel):
+    conversation_id:str
+    message:MessageOutput
+    provider:str
+    model:str
