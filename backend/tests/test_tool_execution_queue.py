@@ -66,3 +66,28 @@ def test_queue_claim_is_single_winner():
         assert job.stage=="starting"
         assert job.progress==5
         assert job.attempt_count==1
+
+
+def test_stale_running_job_is_marked_interrupted_not_requeued():
+    from datetime import datetime, timezone, timedelta
+    from app.sandbox.queue import recover_stale_jobs
+    with SessionLocal() as db:
+        user=User(email=f"{uuid4().hex}@example.com",password_hash="test-hash",
+                  display_name="Recovery Test",role="user")
+        db.add(user);db.commit();db.refresh(user)
+        repo=GithubRepository(full_name=f"sample/recovery-{uuid4().hex[:8]}",default_branch="main",is_active=True)
+        db.add(repo);db.commit();db.refresh(repo)
+        tool=GithubTool(repository_id=repo.id,tool_name="recovery",file_path="recovery.py",
+            blob_sha="d"*40,language="python",review_status="approved",enabled=True)
+        db.add(tool);db.commit();db.refresh(tool)
+        old=datetime.now(timezone.utc)-timedelta(minutes=5)
+        job=ToolExecutionJob(owner_id=user.id,tool_id=tool.id,input_json={},status="running",
+            stage="running_sandbox",progress=35,started_at=old)
+        db.add(job);db.commit();job_id=job.id
+        assert recover_stale_jobs(db)==1
+        recovered=db.get(ToolExecutionJob,job_id)
+        assert recovered.status=="interrupted"
+        assert recovered.stage=="interrupted"
+        assert recovered.progress==100
+        assert recover_stale_jobs(db)==0
+        assert claim_one(db) is None
