@@ -267,8 +267,13 @@ def cancel_tool_execution_job(job_id:str,db:DbSession,admin:Admin,_csrf=Depends(
     from app.models import ToolExecutionJob
     job=db.get(ToolExecutionJob,job_id)
     if not job: raise HTTPException(status_code=404,detail="Tool job not found")
-    if job.status!="queued": raise HTTPException(status_code=409,detail="Only queued jobs can be cancelled")
-    job.status="cancelled";job.finished_at=datetime.now(timezone.utc)
+    if job.status=="queued":
+        job.status="cancelled";job.stage="cancelled";job.progress=100
+        job.finished_at=datetime.now(timezone.utc)
+    elif job.status=="running":
+        job.status="cancelling";job.stage="cancelling"
+    else:
+        raise HTTPException(status_code=409,detail="Job is not queued or running")
     db.add(AuditLog(actor_user_id=admin.id,action="github.tool_job.cancel",
         target_type="tool_execution_job",target_id=job.id,details_json={}))
     db.commit()
