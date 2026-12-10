@@ -55,7 +55,7 @@ def _store_asset(db: Session, job: VideoJob, raw: bytes, mime: str, suffix: str,
         size_bytes=len(raw))
     db.add(asset)
     db.flush()
-    return {"asset_id": asset.id, "url": f"/api/files/{asset.id}",
+    return {"asset_id": asset.id, "url": f"/api/files/{asset.id}/preview",
             "filename": filename[:255], "mime_type": mime,
             "size_bytes": len(raw), "kind": kind, "index": index}
 
