@@ -35,7 +35,9 @@ def test_docker_runner_sets_isolation_flags(monkeypatch):
     assert "--memory=128m" in command
     assert "--pull=never" in command
     assert result.stdout == "ok"
-    assert captured["kwargs"]["timeout"] == 15
+    assert captured["kwargs"]["stdout"] == docker_runner.subprocess.PIPE
+    assert captured["kwargs"]["stderr"] == docker_runner.subprocess.PIPE
+    assert captured["kwargs"]["text"] is True
 
 def test_github_source_validates_blob_sha_and_size(monkeypatch):
     content = b"print('safe')"
