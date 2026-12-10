@@ -41,11 +41,11 @@ except Exception:
 def read_limited(path):
     try:
         with open(path, "rb") as stream:
-            return stream.read(65537)[:65536].decode("utf-8", "replace")
+            return stream.read(32769)[:32768].decode("utf-8", "replace")
     except Exception:
         return ""
 print(json.dumps({"exit_code": code, "stdout": read_limited(out_path),
-                  "stderr": read_limited(err_path)}, separators=(",", ":")))
+                  "stderr": read_limited(err_path)}, separators=(",", ":"), ensure_ascii=False))
 """
 
 def run_python_tool(source: bytes, input_data: dict, *, image: str = "python:3.12-alpine",
@@ -72,7 +72,6 @@ def run_python_tool(source: bytes, input_data: dict, *, image: str = "python:3.1
             with open(path, "wb") as stream:
                 stream.write(content)
             os.chmod(path, 0o444)
-        os.chmod(directory, 0o555)
         command = [
             binary, "run", "--rm", "--pull=never",
             "--network=none", "--read-only",
@@ -94,7 +93,7 @@ def run_python_tool(source: bytes, input_data: dict, *, image: str = "python:3.1
             raise SandboxError("Docker sandbox could not be started") from exc
         if completed.returncode != 0:
             raise SandboxError("Sandbox container failed to start or was terminated")
-        if len(completed.stdout.encode("utf-8", "replace")) > MAX_OUTPUT_BYTES + 1024:
+        if len(completed.stdout.encode("utf-8", "replace")) > MAX_OUTPUT_BYTES + 2048:
             raise SandboxError("Sandbox returned oversized output")
         try:
             payload = json.loads(completed.stdout.strip().splitlines()[-1])
