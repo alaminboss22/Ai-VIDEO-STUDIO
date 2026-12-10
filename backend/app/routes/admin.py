@@ -168,7 +168,7 @@ async def upload_skill_file(db: DbSession, admin: Admin, _csrf=Depends(require_c
 @router.get("/github/repositories")
 def list_repositories(db: DbSession, admin: Admin):
     rows=db.scalars(select(GithubRepository).order_by(GithubRepository.full_name)).all()
-    return [{"id":r.id,"full_name":r.full_name,"default_branch":r.default_branch,"is_active":r.is_active} for r in rows]
+    return [{"id":r.id,"full_name":r.full_name,"default_branch":r.default_branch,"is_active":r.is_active,"scan_status":r.scan_status,"last_scanned_at":r.last_scanned_at} for r in rows]
 
 @router.post("/github/repositories", status_code=201)
 def add_repository(payload: RepositoryInput, db: DbSession, admin: Admin, _csrf=Depends(require_csrf)):
