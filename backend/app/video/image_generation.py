@@ -37,7 +37,7 @@ def generate_image(provider: str, api_key: str, model: str, prompt: str):
                 "https://api.openai.com/v1/images/generations",
                 headers={"Authorization": f"Bearer {api_key}"},
                 json={"model": model, "prompt": prompt, "size": "1024x1024",
-                      "n": 1, "response_format": "b64_json"},
+                      "n": 1, **({} if model.lower().startswith("gpt-image") else {"response_format": "b64_json"})},
                 timeout=TIMEOUT, follow_redirects=False,
             )
         except httpx.TimeoutException as exc:
@@ -57,7 +57,7 @@ def generate_image(provider: str, api_key: str, model: str, prompt: str):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         body = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"responseModalities": ["IMAGE"]},
+            "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]},
         }
         try:
             response = httpx.post(url, headers={"x-goog-api-key": api_key},
