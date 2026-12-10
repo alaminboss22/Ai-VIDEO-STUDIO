@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models import VideoJob, MediaAsset, AuditLog, UsageLog, now_utc
 from app.settings import settings
+from app.video.subtitles import build_subtitle_cues, render_srt, render_vtt
 
 log = logging.getLogger("video-render")
 MAX_RENDER_CLIPS = 6
@@ -140,6 +141,9 @@ def render_video_job(db: Session):
         audio_lookup = {item.get("asset_id"): (path, duration)
                         for item, path, duration in audio_rows}
         dialogue_offsets = _timeline_audio(assets, scene_durations)
+        subtitle_cues = build_subtitle_cues(assets, scene_durations)
+        srt_text = render_srt(subtitle_cues)
+        vtt_text = render_vtt(subtitle_cues)
         aspect = plan.get("aspect_ratio", "9:16")
         width, height = (1280, 720) if aspect == "16:9" else (720, 1280)
 
@@ -156,6 +160,13 @@ def render_video_job(db: Session):
                 else:
                     inputs += ["-i", str(path)]
                 audio_input_indices[item.get("asset_id")] = len(video_rows) + len(audio_input_indices)
+
+            subtitle_input_index = None
+            if srt_text:
+                subtitle_path = temp / "captions.srt"
+                subtitle_path.write_text(srt_text, encoding="utf-8")
+                subtitle_input_index = len(video_rows) + len(audio_rows)
+                inputs += ["-f", "srt", "-i", str(subtitle_path)]
 
             filters = []
             video_labels = []
@@ -207,8 +218,10 @@ def render_video_job(db: Session):
                 audio_map = "[aout]"
 
             command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", *inputs,
-                "-filter_complex", ";".join(filters), "-map", "[vout]", "-map", audio_map,
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                "-filter_complex", ";".join(filters), "-map", "[vout]", "-map", audio_map]
+            if subtitle_input_index is not None:
+                command += ["-map", f"{subtitle_input_index}:s:0", "-c:s", "mov_text"]
+            command += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
                 "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
                 "-t", f"{total_video:.3f}", str(output)]
             job.stage, job.progress = "mixing_audio_and_encoding", 90
@@ -232,7 +245,29 @@ def render_video_job(db: Session):
         entry = {"asset_id": final_asset.id, "url": f"/api/files/{final_asset.id}/video",
                  "filename": final_asset.filename, "mime_type": "video/mp4",
                  "size_bytes": raw_size, "kind": "final_video", "duration_seconds": round(total_video, 3)}
-        plan["generated_assets"] = assets + [entry]
+        subtitle_entries = []
+        if srt_text:
+            for suffix, mime_type, content in (
+                ("srt", "application/x-subrip", srt_text),
+                ("vtt", "text/vtt", vtt_text),
+            ):
+                subtitle_key = uuid4().hex + "." + suffix
+                (root / subtitle_key).write_text(content, encoding="utf-8")
+                subtitle_asset = MediaAsset(owner_id=job.owner_id, project_id=job.project_id,
+                    filename=f"{job.id[:8]}-subtitles.{suffix}", mime_type=mime_type,
+                    storage_key=subtitle_key, size_bytes=len(content.encode("utf-8")))
+                db.add(subtitle_asset)
+                db.flush()
+                subtitle_entries.append({"asset_id": subtitle_asset.id,
+                    "url": f"/api/files/{subtitle_asset.id}", "filename": subtitle_asset.filename,
+                    "mime_type": mime_type, "size_bytes": subtitle_asset.size_bytes,
+                    "kind": "subtitle_" + suffix, "timing_type": "estimated_duration_weighted",
+                    "cue_count": len(subtitle_cues)})
+        plan["generated_assets"] = assets + [entry] + subtitle_entries
+        plan["subtitle_track"] = {"status": "embedded" if srt_text else "no_speech_timing",
+            "timing_type": "estimated_duration_weighted" if srt_text else None,
+            "cue_count": len(subtitle_cues), "embedded_in_mp4": bool(srt_text),
+            "sidecar_formats": ["srt", "vtt"] if srt_text else []}
         plan["render_timeline"] = {"status": "rendered", "video_duration_seconds": round(total_video, 3),
             "scene_count": len(video_rows), "dialogue_tracks": len(dialogue_offsets),
             "voiceover_mixed": bool(voiceover), "background_music_mixed": bool(music),
