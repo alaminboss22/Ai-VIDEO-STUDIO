@@ -9,3 +9,20 @@ Planned worker types:
 - render-worker
 
 Workers must enforce time, memory, CPU, disk, process, and network policies; report structured progress; support cancellation; and write outputs only to approved project storage.
+
+
+## GitHub tool sandbox (foundation)
+
+The sandbox primitive currently supports **Python tools only** and is deliberately disabled by default. It is a worker-side library, not an API route. A future queue consumer must call `execute_approved_python_tool` in a dedicated worker process after receiving an approved tool job.
+
+Security controls for each container:
+- immutable image digest required; image is never pulled at runtime (`--pull=never`)
+- no network, read-only root filesystem, read-only source/input mount
+- non-root UID, all Linux capabilities dropped, no-new-privileges
+- 128 MiB memory, 0.5 CPU, 32 process limit, 15-second wall clock
+- 8 MiB temporary filesystem; source, input and returned output are bounded
+- no provider keys, GitHub token, host paths beyond the read-only temporary mount, or Docker socket are passed into the container
+
+Set `SANDBOX_ENABLED=true` only in a separately deployed worker after installing Docker and pinning `SANDBOX_IMAGE` to a trusted image digest. The configured image must already be present locally. Never expose the Docker socket to tool containers. Do not enable this inside the public API service.
+
+Not yet implemented: queue dispatch, cancellation/status persistence, admin run UI, non-Python runtimes, package installation, and end-to-end live container testing.
