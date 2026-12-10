@@ -36,4 +36,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check frontend/app.js
+          node --check frontend/theme.js
+          node --check frontend/haptics.js
+          node --check frontend/waveform.js
           node --check admin/app.js
