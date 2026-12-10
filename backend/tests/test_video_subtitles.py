@@ -18,8 +18,8 @@ def test_dialogue_subtitles_follow_scene_and_line_timeline():
     ]
     cues = build_subtitle_cues(assets, [4.0, 5.0])
     assert cues[0]["start"] == 0.0
-    assert cues[-1]["start"] == 4.9
-    assert cues[-1]["text"] == "back"
+    assert cues[-1]["start"] == 4.0
+    assert cues[-1]["text"] == "Welcome back"
 
 
 def test_narration_subtitles_and_srt_vtt_formats():
