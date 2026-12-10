@@ -252,3 +252,24 @@ def review_github_tool(tool_id: str, payload: dict, db: DbSession, admin: Admin,
         target_type="github_tool",target_id=tool.id,details_json={"path":tool.file_path,"execution":"not_enabled"}))
     db.commit()
     return {"ok":True,"id":tool.id,"review_status":tool.review_status,"execution_enabled":False}
+
+
+@router.get("/tool-jobs")
+def list_tool_execution_jobs(db:DbSession,admin:Admin,limit:int=100):
+    from app.models import ToolExecutionJob
+    rows=db.scalars(select(ToolExecutionJob).order_by(ToolExecutionJob.created_at.desc()).limit(max(1,min(limit,200)))).all()
+    return [{"id":j.id,"owner_id":j.owner_id,"tool_id":j.tool_id,"status":j.status,
+             "error":j.error_message,"attempt_count":j.attempt_count,"created_at":j.created_at,
+             "started_at":j.started_at,"finished_at":j.finished_at} for j in rows]
+
+@router.post("/tool-jobs/{job_id}/cancel")
+def cancel_tool_execution_job(job_id:str,db:DbSession,admin:Admin,_csrf=Depends(require_csrf)):
+    from app.models import ToolExecutionJob
+    job=db.get(ToolExecutionJob,job_id)
+    if not job: raise HTTPException(status_code=404,detail="Tool job not found")
+    if job.status!="queued": raise HTTPException(status_code=409,detail="Only queued jobs can be cancelled")
+    job.status="cancelled";job.finished_at=datetime.now(timezone.utc)
+    db.add(AuditLog(actor_user_id=admin.id,action="github.tool_job.cancel",
+        target_type="tool_execution_job",target_id=job.id,details_json={}))
+    db.commit()
+    return {"ok":True,"id":job.id,"status":job.status}
