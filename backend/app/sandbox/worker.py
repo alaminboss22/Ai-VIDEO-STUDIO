@@ -10,7 +10,7 @@ from app.settings import settings
 from app.sandbox.docker_runner import run_python_tool, SandboxError
 from app.sandbox.github_source import fetch_approved_python_source, GithubSourceError
 
-def execute_approved_python_tool(db: Session, tool_id: str, input_data: dict):
+def execute_approved_python_tool(db: Session, tool_id: str, input_data: dict, *, cancel_check=None):
     tool = db.get(GithubTool, tool_id)
     if not tool or tool.review_status != "approved" or not tool.enabled:
         raise SandboxError("Tool has not been approved by an administrator")
@@ -22,6 +22,6 @@ def execute_approved_python_tool(db: Session, tool_id: str, input_data: dict):
     if not settings.sandbox_enabled:
         raise SandboxError("Sandbox execution is disabled by configuration")
     source = fetch_approved_python_source(repo.full_name, tool.blob_sha, settings.github_token)
-    result = run_python_tool(source, input_data, image=settings.sandbox_image)
+    result = run_python_tool(source, input_data, image=settings.sandbox_image, cancel_check=cancel_check)
     return {"tool_id":tool.id, "exit_code":result.exit_code, "stdout":result.stdout,
             "stderr":result.stderr, "timed_out":result.timed_out}
