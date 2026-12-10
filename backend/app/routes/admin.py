@@ -185,7 +185,10 @@ def add_repository(payload: RepositoryInput, db: DbSession, admin: Admin, _csrf=
 def list_jobs(db: DbSession, admin: Admin, limit: int = 100):
     rows=db.scalars(select(VideoJob).order_by(VideoJob.created_at.desc()).limit(max(1,min(limit,200)))).all()
     return [{"id":j.id,"owner_id":j.owner_id,"project_id":j.project_id,"status":j.status,
-             "progress":j.progress,"created_at":j.created_at} for j in rows]
+             "stage":j.stage,"progress":j.progress,"error":j.error_message,
+             "plan_title":(j.plan_json or {}).get("title"),
+             "created_at":j.created_at,"started_at":j.started_at,"finished_at":j.finished_at}
+            for j in rows]
 
 
 @router.post("/github/repositories/{repository_id}/scan")
