@@ -1,6 +1,7 @@
 """Google Cloud Gemini 3.8 Flash TTS adapter via Vertex AI (ADC only)."""
 import base64
 import binascii
+import json
 import re
 
 import google.auth
@@ -98,7 +99,7 @@ def generate_speech(project: str, location: str, model: str, text: str,
                     if len(chunks) > MAX_RESPONSE_BYTES:
                         raise AudioProviderError("Google TTS response exceeds the configured size limit.")
         try:
-            data = __import__("json").loads(chunks)
+            data = json.loads(chunks)
         except (ValueError, TypeError) as exc:
             raise AudioProviderError("Google Vertex AI returned an invalid TTS response.") from exc
         return _extract_wav(data)
