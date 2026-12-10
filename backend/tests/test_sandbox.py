@@ -107,3 +107,42 @@ def test_runner_cancels_its_container_when_callback_requests_stop(tmp_path, monk
     except docker_runner.SandboxCancelled:
         pass
     assert killed == [["/usr/bin/docker", "kill", "abcdef0123456789abcdef0123456789"]]
+
+
+# Opt-in only: requires a dedicated Docker-enabled CI/worker host and a preloaded
+# trusted image pinned by digest. Normal GitHub CI never starts Docker.
+def test_live_docker_sandbox_smoke():
+    import os
+    import pytest
+    image = os.getenv("SANDBOX_LIVE_IMAGE", "")
+    if os.getenv("SANDBOX_LIVE_TEST") != "1":
+        pytest.skip("set SANDBOX_LIVE_TEST=1 on an isolated Docker host")
+    if not image or "@sha256:" not in image:
+        pytest.fail("SANDBOX_LIVE_IMAGE must be pinned to an immutable sha256 digest")
+    if not docker_runner.shutil.which("docker"):
+        pytest.fail("Docker CLI is required for the opt-in live sandbox test")
+    result = docker_runner.run_python_tool(
+        b"print('live-sandbox-ok')", {}, image=image
+    )
+    assert result.exit_code == 0
+    assert result.stdout.strip() == "live-sandbox-ok"
+    assert not result.timed_out
+
+
+def test_live_docker_sandbox_cancellation():
+    import os
+    import time
+    import pytest
+    image = os.getenv("SANDBOX_LIVE_IMAGE", "")
+    if os.getenv("SANDBOX_LIVE_TEST") != "1":
+        pytest.skip("set SANDBOX_LIVE_TEST=1 on an isolated Docker host")
+    if not image or "@sha256:" not in image:
+        pytest.fail("SANDBOX_LIVE_IMAGE must be pinned to an immutable sha256 digest")
+    if not docker_runner.shutil.which("docker"):
+        pytest.fail("Docker CLI is required for the opt-in live sandbox test")
+    started = time.monotonic()
+    with pytest.raises(docker_runner.SandboxCancelled):
+        docker_runner.run_python_tool(
+            b"import time; time.sleep(30)", {}, image=image,
+            cancel_check=lambda: time.monotonic() - started > 1.0,
+        )
