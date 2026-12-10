@@ -195,3 +195,10 @@ Install system binaries on the dedicated video worker host (they are not Python 
 The worker requires both `ffmpeg` and `ffprobe` on PATH, private upload storage shared with the API, and enough disk space for source clips plus the final MP4. The render stage is bounded to six clips and 180 seconds of total scene footage; it re-encodes to H.264/AAC and stores the final result as a private MediaAsset exposed through the owner-checked video preview endpoint. A completed job is marked `rendered` with stage `final_mp4_ready`; `videos_ready` alone still means only that individual scene clips exist.
 
 This renderer does not synthesize background music from the plan's text-only `music_direction`; the user may upload a licensed audio track. It does not yet add subtitles, transitions, sound effects, frame-accurate forced alignment, or actual character lip-sync animation. Live FFmpeg rendering on a deployed worker and live provider credentials have not yet been tested.
+
+
+## Subtitle timeline and MP4 subtitle tracks
+
+The video renderer builds SRT and WebVTT sidecar assets from speech transcripts and the timing metadata attached to generated voice assets. Scene dialogue cues are offset by the ordered scene video durations; narration cues begin at the start of the timeline. When cues exist, the renderer muxes a selectable `mov_text` subtitle track into the final MP4 and saves downloadable SRT/VTT files in the user's private media storage.
+
+**Timing limitation:** Current TTS audio does not return acoustic word alignment in this implementation. Captions therefore use duration-weighted estimated word timings, clearly tagged `estimated_duration_weighted`. They are not forced alignment and should not be treated as frame-accurate. Actual phoneme/viseme-driven character mouth animation is not implemented by this subtitle phase.
