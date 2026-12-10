@@ -58,12 +58,17 @@ class VideoJobOutput(BaseModel):
     id:str
     project_id:str|None
     status:str
+    stage:str
     progress:int
     prompt:str
     skill_id:str|None
     reasoning_level:str
     model_preference:str
+    plan_json:dict|None
+    error_message:str|None
     output_url:str|None
+    started_at:datetime|None
+    finished_at:datetime|None
     created_at:datetime
     updated_at:datetime
     model_config=ConfigDict(from_attributes=True)
