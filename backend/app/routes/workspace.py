@@ -4,10 +4,10 @@ from typing import Annotated
 from fastapi import APIRouter,Depends,HTTPException,UploadFile,File
 from sqlalchemy import select
 from app.dependencies import DbSession,get_current_user,require_csrf
-from app.models import Conversation,Message,Project,User,UserSession,MediaAsset,now_utc
+from app.models import Conversation,Message,Project,User,UserSession,MediaAsset,VideoJob,Skill,now_utc
 from app.settings import settings
 from fastapi.responses import FileResponse
-from app.schemas import ConversationCreate,ConversationOutput,MessageCreate,MessageOutput,ProjectCreate,ProjectOutput
+from app.schemas import ConversationCreate,ConversationOutput,MessageCreate,MessageOutput,ProjectCreate,ProjectOutput,VideoJobCreate,VideoJobOutput
 router=APIRouter(prefix="/api",tags=["workspace"])
 CurrentUser=Annotated[User,Depends(get_current_user)]
 CsrfSession=Annotated[UserSession,Depends(require_csrf)]
@@ -76,3 +76,26 @@ def download_file(asset_id:str,db:DbSession,user:CurrentUser):
     target=Path(settings.upload_dir)/asset.storage_key
     if not target.is_file(): raise HTTPException(404,detail="Stored file is missing")
     return FileResponse(target,media_type=asset.mime_type,filename=asset.filename)
+
+@router.get("/skills")
+def list_available_skills(db:DbSession,user:CurrentUser):
+    rows=db.scalars(select(Skill).where(Skill.is_active.is_(True)).order_by(Skill.name.asc())).all()
+    return [{"id":item.id,"slug":item.slug,"name":item.name,"description":item.description,
+             "version":item.version} for item in rows]
+
+@router.post("/video-jobs",response_model=VideoJobOutput,status_code=202)
+def create_video_job(payload:VideoJobCreate,db:DbSession,user:CurrentUser,_csrf:CsrfSession):
+    if payload.project_id and not db.scalar(select(Project).where(Project.id==payload.project_id,Project.owner_id==user.id)):
+        raise HTTPException(404,detail="Project not found")
+    if payload.skill_id and not db.scalar(select(Skill).where(Skill.id==payload.skill_id,Skill.is_active.is_(True))):
+        raise HTTPException(404,detail="Selected Skill is unavailable")
+    job=VideoJob(owner_id=user.id,project_id=payload.project_id,prompt=payload.prompt.strip(),
+                 skill_id=payload.skill_id,reasoning_level=payload.reasoning_level,
+                 model_preference=payload.model_preference,status="awaiting_engine",progress=0)
+    db.add(job);db.commit();db.refresh(job)
+    return job
+
+@router.get("/video-jobs",response_model=list[VideoJobOutput])
+def list_video_jobs(db:DbSession,user:CurrentUser):
+    return db.scalars(select(VideoJob).where(VideoJob.owner_id==user.id)
+                      .order_by(VideoJob.created_at.desc()).limit(100)).all()
