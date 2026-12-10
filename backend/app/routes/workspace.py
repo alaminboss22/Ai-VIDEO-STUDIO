@@ -225,6 +225,7 @@ def enqueue_tool_job(payload:ToolExecutionCreate,db:DbSession,user:CurrentUser,_
         raise HTTPException(404,detail="Approved Python tool not found")
     job=ToolExecutionJob(owner_id=user.id,tool_id=tool.id,input_json=payload.input_data,status="queued")
     db.add(job)
+    db.flush()
     db.add(AuditLog(actor_user_id=user.id,action="github.tool.enqueue",target_type="tool_execution_job",
                     target_id=job.id,details_json={"tool_id":tool.id}))
     db.commit();db.refresh(job)
