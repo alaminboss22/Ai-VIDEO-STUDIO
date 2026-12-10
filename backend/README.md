@@ -33,6 +33,7 @@ Use a production database URL, `SESSION_COOKIE_SECURE=true`, HTTPS, a private en
 - `GET/POST /api/projects`
 - `GET/POST /api/conversations`
 - `GET/POST /api/conversations/{id}/messages`
+- `POST /api/files/upload`, `GET /api/files`, `GET /api/files/{id}` (authenticated private uploads)
 
 ## Admin API
 
