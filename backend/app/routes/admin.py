@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -143,6 +143,27 @@ def create_skill(payload: SkillInput, db: DbSession, admin: Admin, _csrf=Depends
                     target_id=payload.slug,details_json={}))
     db.commit()
     return {"ok":True,"id":skill.id}
+
+@router.post("/skills/upload", status_code=201)
+async def upload_skill_file(db: DbSession, admin: Admin, _csrf=Depends(require_csrf),
+                            skill_file: UploadFile = File(...)):
+    from app.skills.importer import import_skill_file
+    filename = skill_file.filename or "uploaded-skill"
+    raw = await skill_file.read(5 * 1024 * 1024 + 1)
+    try:
+        slug, name, markdown = import_skill_file(filename, raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if db.scalar(select(Skill).where(Skill.slug == slug)):
+        raise HTTPException(status_code=409, detail="Skill slug already exists")
+    skill = Skill(slug=slug, name=name, description="Imported Skill package",
+                  version="1.0.0", content=markdown, source="upload")
+    db.add(skill)
+    db.add(AuditLog(actor_user_id=admin.id, action="skill.upload",
+                    target_type="skill", target_id=slug,
+                    details_json={"filename": filename, "bytes": len(raw)}))
+    db.commit()
+    return {"ok": True, "id": skill.id, "slug": slug, "name": name}
 
 @router.get("/github/repositories")
 def list_repositories(db: DbSession, admin: Admin):
