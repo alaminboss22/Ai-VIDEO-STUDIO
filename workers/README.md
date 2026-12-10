@@ -100,3 +100,26 @@ The live tests cover a real isolated Python container and cancellation of its
 specific container. Replace the example digest with the digest verified on the
 worker host; do not use a mutable tag or enable this on the public API host.
 Normal CI skips these tests unless explicitly opted in.
+
+## Dedicated worker deployment (systemd)
+
+A host-level systemd unit and preflight validation are provided:
+- workers/systemd/ai-video-tool-worker.service
+- workers/deploy/worker.env.example
+- workers/deploy/validate-worker-host.sh
+
+Deploy only to a dedicated Linux VM/host with Docker Engine installed. Do not mount the Docker socket into the public API service. The worker's Docker access is effectively host-root access, so use a separate VM and a dedicated service account in the docker group. Keep the VM isolated from unrelated workloads.
+
+Suggested installation sequence:
+1. Deploy the repository at /opt/ai-video-studio, create its Python virtual environment, and install backend/requirements.txt.
+2. Create the ai-video-worker service account and grant Docker access only on this dedicated VM.
+3. Copy workers/deploy/worker.env.example to /etc/ai-video-studio/worker.env; replace placeholders, use a trusted preloaded immutable image digest, and set permissions to 0600.
+4. Run database migrations from the backend release before starting the worker: alembic upgrade head.
+5. Copy the systemd unit to /etc/systemd/system/, then run systemctl daemon-reload and systemctl enable --now ai-video-tool-worker.
+6. Check systemctl status ai-video-tool-worker and GET /api/admin/worker/health.
+
+The preflight script refuses startup unless sandbox execution is explicitly enabled, the image is digest-pinned, Docker is reachable, and the exact image is already present locally. No image pull occurs at runtime.
+
+The admin-only worker health endpoint reports heartbeat age, state, process RSS, load average, PID, platform and Python version. A heartbeat older than 45 seconds or a stopped worker is reported as stale/stopped. These are lightweight process/host indicators, not full Docker daemon or host capacity telemetry.
+
+Execution lifecycle events are written to Audit Logs. Admins can inspect one job's events at GET /api/admin/tool-jobs/{job_id}/logs. Inputs, source code, API keys and stdout/stderr are intentionally excluded from audit event details.
