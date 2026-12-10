@@ -145,3 +145,17 @@ After a video job reaches `plan_ready`, the owner can select **Generate characte
 The worker creates up to 4 character reference illustrations followed by up to 8 scene storyboard keyframes per request (12 images maximum), stores validated PNG/JPEG/WebP bytes in private MediaAsset storage, and writes owner-scoped asset IDs into the video production plan. User image access goes through the authenticated `GET /api/files/{asset_id}` route. Failed image jobs can be retried; already completed character/scene assets are skipped to avoid duplicate generation. Image provider calls can incur charges. Do not enable an image model until its billing and model identifier have been checked.
 
 This stage generates static reference/keyframe images only. It does not create animated clips, feed image references back into image-to-video generation, perform lip-sync, or render MP4. The video worker needs network access to the configured image provider and write access to the private upload directory; it does not require Docker.
+
+
+## AI video production worker: image-to-video scene clips
+
+The video production worker also consumes user-triggered `queued_video` jobs. It first checks for queued video clips, then queued image generation, then queued pre-production planning:
+
+```bash
+cd backend
+python -m app.video.worker
+```
+
+Configure the Admin provider `google_gemini` with a saved API key, then register an enabled model with capability `video` and a Google Veo model ID (for example, the currently available `veo-3.1-generate-preview` where enabled for the API account). This stage uses each owner's generated storyboard image as the image-to-video starting frame. It requests up to six clips, 8 seconds each, at 720p, and stores validated MP4 files in the private upload directory.
+
+The worker makes long-running provider requests and can remain busy for several minutes per scene. Keep it separate from the API service, allow outbound HTTPS to `generativelanguage.googleapis.com`, and provision adequate disk space. Provider charges may apply. A job reaching `videos_ready` means scene clips exist; it does not mean a finished, edited movie exists. Live API credentials and deployment have not been tested yet.
