@@ -1,95 +1,28 @@
-const API_BASE = window.AI_VIDEO_STUDIO_API || "http://127.0.0.1:8000";
-
-const promptInput = document.getElementById("promptInput");
-const composerForm = document.getElementById("composerForm");
-const messageList = document.getElementById("messageList");
-const fileInput = document.getElementById("fileInput");
-const toast = document.getElementById("toast");
-
-function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add("show");
-  window.clearTimeout(showToast.timer);
-  showToast.timer = window.setTimeout(() => toast.classList.remove("show"), 2400);
-}
-
-function addMessage(text, className) {
-  const message = document.createElement("div");
-  message.className = className;
-  message.textContent = text;
-  messageList.appendChild(message);
-  message.scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
-
-function resizeComposer() {
-  promptInput.style.height = "auto";
-  promptInput.style.height = Math.min(promptInput.scrollHeight, 180) + "px";
-}
-
-promptInput.addEventListener("input", resizeComposer);
-promptInput.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    composerForm.requestSubmit();
-  }
-});
-
-composerForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const value = promptInput.value.trim();
-  if (!value) return;
-  addMessage(value, "user-message");
-  promptInput.value = "";
-  resizeComposer();
-  showToast("Chat API is the next integration step. Your message is shown locally.");
-});
-
-document.querySelectorAll(".quick-card").forEach((card) => {
-  card.addEventListener("click", () => {
-    promptInput.value = card.dataset.prompt || "";
-    resizeComposer();
-    promptInput.focus();
-  });
-});
-
-document.getElementById("attachButton").addEventListener("click", () => fileInput.click());
-fileInput.addEventListener("change", () => {
-  const names = Array.from(fileInput.files || []).map((file) => file.name);
-  if (names.length) showToast("Selected: " + names.join(", "));
-});
-
-document.getElementById("modelButton").addEventListener("click", () => {
-  const label = document.getElementById("modelLabel");
-  label.textContent = label.textContent === "Auto model" ? "Manual (not connected)" : "Auto model";
-  showToast("Model routing will be enabled in the provider integration stage.");
-});
-
-document.getElementById("reasoningButton").addEventListener("click", () => {
-  const label = document.getElementById("reasoningLabel");
-  const levels = ["Low", "Medium", "High"];
-  label.textContent = levels[(levels.indexOf(label.textContent) + 1) % levels.length];
-});
-
-document.getElementById("newProject").addEventListener("click", () => {
-  showToast("Project creation API is scheduled for the next backend stage.");
-});
-
-document.getElementById("menuToggle").addEventListener("click", () => {
-  document.getElementById("sidebar").classList.toggle("open");
-});
-
-async function checkApi() {
-  const status = document.getElementById("apiStatus");
-  try {
-    const response = await fetch(API_BASE + "/api/health", { headers: { Accept: "application/json" } });
-    if (!response.ok) throw new Error("API returned " + response.status);
-    const data = await response.json();
-    status.textContent = data.status === "ok" ? "Connected" : "Unavailable";
-    status.previousElementSibling.style.background = data.status === "ok" ? "#54c58a" : "#d6a54c";
-  } catch {
-    status.textContent = "Offline";
-    status.previousElementSibling.style.background = "#d66b6b";
-  }
-}
-
-checkApi();
+const API_BASE=window.AI_VIDEO_STUDIO_API||"http://127.0.0.1:8000";
+const $=s=>document.querySelector(s);
+const promptInput=$("#promptInput"),composerForm=$("#composerForm"),messageList=$("#messageList"),fileInput=$("#fileInput"),toast=$("#toast");
+let csrfToken="",currentUser=null,currentConversation=null,selectedFiles=[];
+function showToast(m){toast.textContent=m;toast.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>toast.classList.remove("show"),2600)}
+function addMessage(text,kind){const el=document.createElement("div");el.className=kind;el.textContent=text;messageList.appendChild(el);el.scrollIntoView({behavior:"smooth",block:"nearest"});return el}
+function resizeComposer(){promptInput.style.height="auto";promptInput.style.height=Math.min(promptInput.scrollHeight,180)+"px"}
+async function api(path,options={}){const headers={"Content-Type":"application/json",...(options.headers||{})};if(csrfToken)headers["X-CSRF-Token"]=csrfToken;const response=await fetch(API_BASE+path,{...options,headers,credentials:"include"});if(response.status===204)return null;const data=await response.json().catch(()=>({detail:"Invalid server response"}));if(!response.ok)throw new Error(data.detail||"Request failed");return data}
+function safe(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function ensureAuthDialog(){if($("#authDialog"))return;const wrap=document.createElement("div");wrap.id="authDialog";wrap.innerHTML='<div class="auth-backdrop"><section class="auth-card"><button class="auth-close" aria-label="Close">×</button><div class="eyebrow">AI VIDEO STUDIO</div><h2 id="authTitle">Welcome back</h2><p id="authDescription">Sign in to open your production workspace.</p><div class="auth-tabs"><button type="button" data-mode="login" class="selected">Sign in</button><button type="button" data-mode="register">Create account</button></div><form id="authForm"><label id="nameField" hidden>Display name<input name="display_name" maxlength="80" autocomplete="name"></label><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" required minlength="12" autocomplete="current-password"></label><button class="auth-submit">Continue</button><p id="authError" role="alert"></p></form></section></div>';document.body.appendChild(wrap);wrap.querySelector(".auth-close").onclick=()=>wrap.classList.remove("open");wrap.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>setAuthMode(b.dataset.mode));$("#authForm").onsubmit=submitAuth}
+let authMode="login";function setAuthMode(mode){authMode=mode;$("#authTitle").textContent=mode==="login"?"Welcome back":"Create your account";$("#authDescription").textContent=mode==="login"?"Sign in to open your production workspace.":"Start organizing your AI video projects.";$("#nameField").hidden=mode!=="register";$("#authForm [name=password]").autocomplete=mode==="login"?"current-password":"new-password";document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("selected",b.dataset.mode===mode));$("#authError").textContent=""}
+function openAuth(mode="login"){ensureAuthDialog();setAuthMode(mode);$("#authDialog").classList.add("open")}
+async function submitAuth(e){e.preventDefault();const f=new FormData(e.currentTarget);const body={email:f.get("email"),password:f.get("password")};if(authMode==="register")body.display_name=f.get("display_name");try{const d=await api("/api/auth/"+(authMode==="login"?"login":"register"),{method:"POST",body:JSON.stringify(body)});csrfToken=d.csrf_token;currentUser=d.user;$("#authDialog").classList.remove("open");renderAccount();await loadProjects();showToast("Welcome to your workspace")}catch(err){$("#authError").textContent=err.message}}
+function renderAccount(){let host=$(".top-actions");if(!host)return;let b=$("#accountButton");if(!b){b=document.createElement("button");b.id="accountButton";b.className="icon-button";b.textContent="♙";b.title="Account";host.appendChild(b);b.onclick=()=>{if(currentUser){if(confirm("Log out of AI Video Studio?"))logout()}else openAuth("login")}}b.textContent=currentUser?(currentUser.display_name||"Account").slice(0,12)+" ⌄":"Sign in";b.title=currentUser?currentUser.email:"Sign in"}
+async function logout(){try{await api("/api/auth/logout",{method:"POST"})}catch{}currentUser=null;csrfToken="";currentConversation=null;renderAccount();$("#projectList").innerHTML="";messageList.innerHTML='<div class="assistant-message"><span class="assistant-avatar">✦</span><div><strong>AI Production Director</strong><p>Sign in to save projects and conversations.</p></div></div>';showToast("Logged out")}
+async function loadProjects(){if(!currentUser)return;try{const list=await api("/api/projects");let host=$("#projectList");if(!host){host=document.createElement("div");host.id="projectList";$(".recent-label").after(host)}host.innerHTML=list.map(p=>'<button class="project-link" data-project="'+safe(p.id)+'">'+safe(p.name)+'</button>').join("")||'<div class="empty-recent">No projects yet.</div>';host.querySelectorAll("[data-project]").forEach(b=>b.onclick=()=>loadProjectConversations(b.dataset.project))}catch(e){showToast(e.message)}}
+async function createProject(){if(!currentUser){openAuth("login");return}const name=prompt("Project name");if(!name||!name.trim())return;try{const p=await api("/api/projects",{method:"POST",body:JSON.stringify({name:name.trim(),description:""})});await loadProjects();await createConversation(p.id);showToast("Project created")}catch(e){showToast(e.message)}}
+async function createConversation(projectId=null){const c=await api("/api/conversations",{method:"POST",body:JSON.stringify({title:"New video conversation",project_id:projectId})});currentConversation=c;messageList.innerHTML="";return c}
+async function loadProjectConversations(projectId){try{const list=await api("/api/conversations");const c=list.find(x=>x.project_id===projectId);if(c){currentConversation=c;const msgs=await api("/api/conversations/"+c.id+"/messages");messageList.innerHTML="";msgs.forEach(m=>addMessage(m.content,m.role==="user"?"user-message":"assistant-message"))}else await createConversation(projectId)}catch(e){showToast(e.message)}}
+async function sendMessage(){const value=promptInput.value.trim();if(!value)return;if(!currentUser){openAuth("login");return}try{if(!currentConversation)await createConversation();await api("/api/conversations/"+currentConversation.id+"/messages",{method:"POST",body:JSON.stringify({role:"user",content:value})});addMessage(value,"user-message");promptInput.value="";resizeComposer();const reply="Your message is saved in this conversation. AI generation is not connected yet. Add your provider API key in the Admin Panel to enable AI responses.";await api("/api/conversations/"+currentConversation.id+"/messages",{method:"POST",body:JSON.stringify({role:"assistant",content:reply})});addMessage(reply,"assistant-message")}catch(e){showToast(e.message)}}
+promptInput.addEventListener("input",resizeComposer);promptInput.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();composerForm.requestSubmit()}});
+composerForm.addEventListener("submit",e=>{e.preventDefault();sendMessage()});
+document.querySelectorAll(".quick-card").forEach(card=>card.addEventListener("click",()=>{promptInput.value=card.dataset.prompt||"";resizeComposer();promptInput.focus()}));
+$("#attachButton").addEventListener("click",()=>fileInput.click());fileInput.addEventListener("change",()=>{selectedFiles=Array.from(fileInput.files||[]);showToast(selectedFiles.length+" file(s) selected. Upload storage will be enabled in the Files module.")});
+$("#modelButton").addEventListener("click",()=>showToast("Model selection will be loaded from Admin-configured providers."));$("#reasoningButton").addEventListener("click",()=>{const l=$("#reasoningLabel"),a=["Low","Medium","High"];l.textContent=a[(a.indexOf(l.textContent)+1)%a.length]});
+$("#newProject").addEventListener("click",createProject);$("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
+async function checkApi(){const status=$("#apiStatus");try{const d=await api("/api/health");status.textContent=d.status==="ok"?"Connected":"Unavailable";status.previousElementSibling.style.background="#54c58a"}catch{status.textContent="Offline";status.previousElementSibling.style.background="#d66b6b"}}
+(async()=>{ensureAuthDialog();renderAccount();await checkApi();try{currentUser=await api("/api/auth/me");renderAccount();await loadProjects()}catch{currentUser=null;renderAccount()}})();
