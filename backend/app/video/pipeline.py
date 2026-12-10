@@ -106,7 +106,8 @@ def build_plan(db: Session, job: VideoJob):
         "Each character has name, role, appearance, voice and optional voice_id. Each scene has duration_seconds, "
         "visual_description, camera, action, dialogue, dialogue_lines, image_prompt, video_prompt, sound_design. "
         "render_spec has resolution, fps, codec, container. Create 3-8 scenes where suitable. "
-        "Do not include executable code or external URLs.\n\nVIDEO IDEA:\n" +
+        "For each spoken line include dialogue_lines objects with speaker matching a character name, text and emotion. "
+        "Keep dialogue as a legacy combined-text fallback. Do not include executable code or external URLs.\n\nVIDEO IDEA:\n" +
         job.prompt[:12000] + skill_text
     )
     result = generate_text(provider.provider, decrypt_secret(provider.api_key_encrypted),
