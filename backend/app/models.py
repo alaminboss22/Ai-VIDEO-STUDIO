@@ -160,6 +160,8 @@ class ToolExecutionJob(Base):
     owner_id:Mapped[str]=mapped_column(ForeignKey("users.id",ondelete="CASCADE"),index=True)
     tool_id:Mapped[str]=mapped_column(ForeignKey("github_tools.id",ondelete="CASCADE"),index=True)
     status:Mapped[str]=mapped_column(String(20),default="queued",index=True)
+    progress:Mapped[int]=mapped_column(Integer,default=0)
+    stage:Mapped[str]=mapped_column(String(40),default="queued")
     input_json:Mapped[dict]=mapped_column(JSON,default=dict)
     result_json:Mapped[dict|None]=mapped_column(JSON,nullable=True)
     error_message:Mapped[str|None]=mapped_column(String(500),nullable=True)
