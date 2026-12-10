@@ -101,3 +101,35 @@ def test_agent_respond_uses_enabled_admin_model(monkeypatch):
     assert response.json()["message"]["content"]=="Storyboard ready."
     assert response.json()["provider"]=="openai"
     assert "api_key" not in response.text.lower()
+
+
+def test_video_image_generation_queue_is_owner_scoped():
+    from app.database import SessionLocal
+    from app.models import VideoJob
+    client=TestClient(app)
+    registered=client.post("/api/auth/register",json={
+        "email":f"{uuid4().hex}@example.com","password":"a-long-test-password-123","display_name":"Image Producer"
+    })
+    assert registered.status_code==201
+    user_id=registered.json()["user"]["id"]
+    csrf=registered.json()["csrf_token"]
+    with SessionLocal() as db:
+        job=VideoJob(owner_id=user_id,prompt="A little robot visits a forest.",
+            status="plan_ready",stage="preproduction_complete",progress=60,
+            plan_json={"title":"Forest Robot","characters":[],"scenes":[]})
+        db.add(job);db.commit();db.refresh(job)
+        job_id=job.id
+    queued=client.post(f"/api/video-jobs/{job_id}/generate-images",json={},
+        headers={"X-CSRF-Token":csrf})
+    assert queued.status_code==202,queued.text
+    assert queued.json()["status"]=="queued_images"
+    again=client.post(f"/api/video-jobs/{job_id}/generate-images",json={},
+        headers={"X-CSRF-Token":csrf})
+    assert again.status_code==409
+    other=TestClient(app)
+    other_user=other.post("/api/auth/register",json={
+        "email":f"{uuid4().hex}@example.com","password":"a-long-test-password-123","display_name":"Other User"
+    })
+    foreign=other.post(f"/api/video-jobs/{job_id}/generate-images",json={},
+        headers={"X-CSRF-Token":other_user.json()["csrf_token"]})
+    assert foreign.status_code==404
