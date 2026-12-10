@@ -2,7 +2,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from app.database import Base, engine, SessionLocal
 from app.main import app
-from app.models import GithubRepository, GithubTool, ToolExecutionJob
+from app.models import GithubRepository, GithubTool, ToolExecutionJob, User
 from app.sandbox.queue import claim_one
 
 Base.metadata.create_all(bind=engine)
@@ -45,7 +45,7 @@ def test_user_cannot_queue_unapproved_tool():
 
 def test_queue_claim_is_single_winner():
     with SessionLocal() as db:
-        user_id=db.scalar(__import__("sqlalchemy").select(__import__("app.models",fromlist=["User"]).User.id))
+        user=User(email=f"{uuid4().hex}@example.com",password_hash="test-hash",display_name="Queue Test",role="user")\n        db.add(user);db.commit();db.refresh(user)\n        user_id=user.id
         repo=GithubRepository(full_name="sample/claim-repo",default_branch="main",is_active=True)
         db.add(repo);db.commit();db.refresh(repo)
         tool=GithubTool(repository_id=repo.id,tool_name="claim",file_path="claim.py",
