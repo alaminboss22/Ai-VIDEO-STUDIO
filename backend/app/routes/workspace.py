@@ -2,7 +2,7 @@ from typing import Annotated
 from fastapi import APIRouter,Depends,HTTPException
 from sqlalchemy import select
 from app.dependencies import DbSession,get_current_user,require_csrf
-from app.models import Conversation,Message,Project,User,UserSession
+from app.models import Conversation,Message,Project,User,UserSession,now_utc
 from app.schemas import ConversationCreate,ConversationOutput,MessageCreate,MessageOutput,ProjectCreate,ProjectOutput
 router=APIRouter(prefix="/api",tags=["workspace"])
 CurrentUser=Annotated[User,Depends(get_current_user)]
@@ -37,4 +37,4 @@ def add_message(conversation_id:str,payload:MessageCreate,db:DbSession,user:Curr
     convo=db.scalar(select(Conversation).where(Conversation.id==conversation_id,Conversation.owner_id==user.id))
     if not convo: raise HTTPException(404,detail="Conversation not found")
     msg=Message(conversation_id=convo.id,role=payload.role,content=payload.content)
-    db.add(msg); convo.updated_at=msg.created_at; db.commit(); db.refresh(msg); return msg
+    db.add(msg); convo.updated_at=now_utc(); db.commit(); db.refresh(msg); return msg
