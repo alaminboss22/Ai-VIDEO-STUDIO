@@ -51,7 +51,7 @@ def _probe_duration(ffprobe, path: Path, max_seconds: float = MAX_RENDER_SECONDS
 
 
 def _timeline_audio(assets, scene_durations):
-    dialogue = sorted((a for a in assets if a.get("kind") == "scene_dialogue_line"),
+    dialogue = sorted((a for a in assets if a.get("kind") in {"scene_dialogue_line", "scene_dialogue"}),
                       key=lambda a: (int(a.get("index", 0)), int(a.get("line_index", 0))))
     offsets = []
     scene_start = 0.0
@@ -63,8 +63,9 @@ def _timeline_audio(assets, scene_durations):
             current_scene = scene
             scene_start = sum(scene_durations[:scene])
             line_cursor = 0.0
-        offsets.append((item, scene_start + line_cursor))
-        line_cursor += max(0.0, float(item.get("duration_seconds") or 0.0))
+        offsets.append((item, scene_start + (line_cursor if item.get("kind") == "scene_dialogue_line" else 0.0)))
+        if item.get("kind") == "scene_dialogue_line":
+            line_cursor += max(0.0, float(item.get("duration_seconds") or 0.0))
     return offsets
 
 
@@ -127,7 +128,7 @@ def render_video_job(db: Session):
 
         audio_rows = []
         for item in assets:
-            if item.get("kind") not in {"voiceover", "scene_dialogue_line", "background_music", "music"}:
+            if item.get("kind") not in {"voiceover", "scene_dialogue", "scene_dialogue_line", "background_music", "music"}:
                 continue
             asset = db.scalar(select(MediaAsset).where(
                 MediaAsset.id == item.get("asset_id"), MediaAsset.owner_id == job.owner_id))
