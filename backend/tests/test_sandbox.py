@@ -17,11 +17,15 @@ def test_docker_runner_sets_isolation_flags(monkeypatch):
         returncode = 0
         stdout = '{"exit_code":0,"stdout":"ok","stderr":""}'
         stderr = ""
-    def fake_run(command, **kwargs):
+    def fake_popen(command, **kwargs):
         captured["command"] = command
         captured["kwargs"] = kwargs
-        return Result()
-    monkeypatch.setattr(docker_runner.subprocess, "run", fake_run)
+        class Process:
+            returncode = 0
+            def communicate(self, timeout=None):
+                return ('{"exit_code":0,"stdout":"ok","stderr":""}', "")
+        return Process()
+    monkeypatch.setattr(docker_runner.subprocess, "Popen", fake_popen)
     result = docker_runner.run_python_tool(b"print('ok')", {"x":1}, image="registry.example/sandbox@sha256:" + "a"*64)
     command = captured["command"]
     assert "--network=none" in command
@@ -47,3 +51,24 @@ def test_github_source_validates_blob_sha_and_size(monkeypatch):
         assert False, "expected SHA mismatch"
     except github_source.GithubSourceError:
         pass
+
+
+def test_cancellation_kills_only_validated_cidfile_container(tmp_path, monkeypatch):
+    cid = tmp_path / "container.cid"
+    cid.write_text("abcdef0123456789abcdef0123456789")
+    calls = []
+    class Result:
+        returncode = 0
+    def fake_run(command, **kwargs):
+        calls.append((command, kwargs))
+        return Result()
+    monkeypatch.setattr(docker_runner.subprocess, "run", fake_run)
+    assert docker_runner._kill_cidfile_container("/usr/bin/docker", str(cid)) is True
+    assert calls[0][0] == ["/usr/bin/docker", "kill", "abcdef0123456789abcdef0123456789"]
+
+def test_cancellation_rejects_untrusted_container_id(tmp_path, monkeypatch):
+    cid = tmp_path / "container.cid"
+    cid.write_text("--all")
+    monkeypatch.setattr(docker_runner.subprocess, "run",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not kill arbitrary target")))
+    assert docker_runner._kill_cidfile_container("/usr/bin/docker", str(cid)) is False
