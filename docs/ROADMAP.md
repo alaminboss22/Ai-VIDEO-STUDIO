@@ -63,3 +63,7 @@ The repository scanner and Admin approval workflow are implemented. A separate w
 - [x] Admin job visibility and queued-job cancellation
 - [x] Separate worker-side atomic claim and Docker sandbox handoff
 - [ ] Automatic worker polling/broker, running-job cancellation, and live Docker end-to-end validation
+
+- [x] Automatic dedicated worker polling loop with graceful SIGINT/SIGTERM shutdown
+- [x] Tool job progress stage and progress indicator
+- [ ] Worker crash lease recovery/retry, running container cancellation, live Docker validation
