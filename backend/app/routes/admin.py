@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from app.admin_security import require_admin
 from app.dependencies import DbSession, require_csrf
-from app.models import ApiProvider, AuditLog, Project, User, VideoJob
+from app.models import ApiProvider, AuditLog, Project, User, VideoJob, AiModel, Skill, GithubRepository
 from app.provider_crypto import encrypt_secret, mask_secret
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -80,3 +80,82 @@ def audit_logs(db: DbSession, admin: Admin, limit: int = 100):
     rows = db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(max(1,min(limit,200)))).all()
     return [{"id":r.id,"actor_user_id":r.actor_user_id,"action":r.action,"target_type":r.target_type,
              "target_id":r.target_id,"created_at":r.created_at} for r in rows]
+
+class ModelInput(BaseModel):
+    provider_id: str
+    model_key: str = Field(min_length=1, max_length=120)
+    display_name: str = Field(min_length=1, max_length=120)
+    capability: str = Field(default="text", pattern="^(text|image|video|audio|embedding)$")
+    enabled: bool = True
+    settings_json: dict = Field(default_factory=dict)
+
+class SkillInput(BaseModel):
+    slug: str = Field(min_length=2, max_length=120, pattern="^[a-z0-9-]+$")
+    name: str = Field(min_length=2, max_length=160)
+    description: str = Field(default="", max_length=2000)
+    version: str = Field(default="1.0.0", max_length=40)
+    content: str = Field(min_length=1, max_length=200000)
+
+class RepositoryInput(BaseModel):
+    full_name: str = Field(min_length=3, max_length=200, pattern="^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    default_branch: str = Field(default="main", max_length=100)
+
+@router.get("/models")
+def list_models(db: DbSession, admin: Admin):
+    rows = db.scalars(select(AiModel).order_by(AiModel.display_name)).all()
+    return [{"id":m.id,"provider_id":m.provider_id,"model_key":m.model_key,"display_name":m.display_name,
+             "capability":m.capability,"enabled":m.enabled} for m in rows]
+
+@router.post("/models", status_code=201)
+def create_model(payload: ModelInput, db: DbSession, admin: Admin, _csrf=Depends(require_csrf)):
+    provider = db.get(ApiProvider, payload.provider_id)
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider not found")
+    model = AiModel(provider_id=payload.provider_id,model_key=payload.model_key,
+        display_name=payload.display_name,capability=payload.capability,enabled=payload.enabled,
+        settings_json=payload.settings_json)
+    db.add(model)
+    db.add(AuditLog(actor_user_id=admin.id,action="model.create",target_type="ai_model",
+                    target_id=payload.model_key,details_json={"provider_id":payload.provider_id}))
+    db.commit()
+    return {"ok":True,"id":model.id}
+
+@router.get("/skills")
+def list_skills(db: DbSession, admin: Admin):
+    rows = db.scalars(select(Skill).order_by(Skill.updated_at.desc())).all()
+    return [{"id":s.id,"slug":s.slug,"name":s.name,"description":s.description,"version":s.version,
+             "source":s.source,"is_active":s.is_active} for s in rows]
+
+@router.post("/skills", status_code=201)
+def create_skill(payload: SkillInput, db: DbSession, admin: Admin, _csrf=Depends(require_csrf)):
+    if db.scalar(select(Skill).where(Skill.slug==payload.slug)):
+        raise HTTPException(status_code=409,detail="Skill slug already exists")
+    skill=Skill(slug=payload.slug,name=payload.name,description=payload.description,
+                version=payload.version,content=payload.content,source="admin")
+    db.add(skill)
+    db.add(AuditLog(actor_user_id=admin.id,action="skill.create",target_type="skill",
+                    target_id=payload.slug,details_json={}))
+    db.commit()
+    return {"ok":True,"id":skill.id}
+
+@router.get("/github/repositories")
+def list_repositories(db: DbSession, admin: Admin):
+    rows=db.scalars(select(GithubRepository).order_by(GithubRepository.full_name)).all()
+    return [{"id":r.id,"full_name":r.full_name,"default_branch":r.default_branch,"is_active":r.is_active} for r in rows]
+
+@router.post("/github/repositories", status_code=201)
+def add_repository(payload: RepositoryInput, db: DbSession, admin: Admin, _csrf=Depends(require_csrf)):
+    if db.scalar(select(GithubRepository).where(GithubRepository.full_name==payload.full_name)):
+        raise HTTPException(status_code=409,detail="Repository already registered")
+    repo=GithubRepository(full_name=payload.full_name,default_branch=payload.default_branch)
+    db.add(repo)
+    db.add(AuditLog(actor_user_id=admin.id,action="github.repository.add",target_type="github_repository",
+                    target_id=payload.full_name,details_json={}))
+    db.commit()
+    return {"ok":True,"id":repo.id}
+
+@router.get("/jobs")
+def list_jobs(db: DbSession, admin: Admin, limit: int = 100):
+    rows=db.scalars(select(VideoJob).order_by(VideoJob.created_at.desc()).limit(max(1,min(limit,200)))).all()
+    return [{"id":j.id,"owner_id":j.owner_id,"project_id":j.project_id,"status":j.status,
+             "progress":j.progress,"created_at":j.created_at} for j in rows]
