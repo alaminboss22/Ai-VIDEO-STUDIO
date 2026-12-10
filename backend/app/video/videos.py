@@ -21,7 +21,7 @@ def _video_model(db: Session):
         .join(ApiProvider, AiModel.provider_id == ApiProvider.id)
         .where(AiModel.enabled.is_(True), AiModel.capability == "video",
                ApiProvider.enabled.is_(True), ApiProvider.api_key_encrypted.is_not(None),
-               ApiProvider.provider == "google_gemini"))
+               ApiProvider.provider == "google_gemini",\n               AiModel.model_key == "gemini-omni-1.2-flash"))
     return db.execute(query.order_by(ApiProvider.display_name, AiModel.display_name)).first()
 
 
