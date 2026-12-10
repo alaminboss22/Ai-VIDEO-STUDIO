@@ -26,3 +26,18 @@ Security controls for each container:
 Set `SANDBOX_ENABLED=true` only in a separately deployed worker after installing Docker and pinning `SANDBOX_IMAGE` to a trusted image digest. The configured image must already be present locally. Never expose the Docker socket to tool containers. Do not enable this inside the public API service.
 
 Not yet implemented: queue dispatch, cancellation/status persistence, admin run UI, non-Python runtimes, package installation, and end-to-end live container testing.
+
+
+## Persistent GitHub tool execution queue
+
+The API can enqueue requests for Admin-approved Python tools and users can read
+only their own job records. Admins can inspect all jobs and cancel queued jobs.
+The API never executes a tool. A dedicated process should call
+`run_one_tool_job(db)` using a database session; it atomically claims one queued
+record before invoking the existing Docker sandbox. Approval and repository
+availability are checked again at execution time.
+
+The worker is a callable queue consumer, not a continuously running daemon yet.
+No automatic polling, broker, retry policy, cancellation of running containers,
+or live Docker execution has been enabled. Keep `SANDBOX_ENABLED=false` until
+a separate worker host has Docker and a trusted immutable image digest.
