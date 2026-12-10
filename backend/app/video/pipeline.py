@@ -47,6 +47,7 @@ def parse_plan(text):
         if not isinstance(c, dict):
             raise ValueError("Invalid character")
         chars.append({k: str(c.get(k, ""))[:1500] for k in ("name", "role", "appearance", "voice")})
+        chars[-1]["voice_id"] = str(c.get("voice_id", ""))[:40]
     scenes = []
     for i, s in enumerate(value["scenes"], 1):
         if not isinstance(s, dict):
@@ -58,6 +59,7 @@ def parse_plan(text):
             "camera": str(s.get("camera", ""))[:800],
             "action": str(s.get("action", ""))[:1500],
             "dialogue": str(s.get("dialogue", ""))[:1500],
+            "dialogue_lines": [{"speaker": str(line.get("speaker", ""))[:80], "text": str(line.get("text", ""))[:3000], "emotion": str(line.get("emotion", "natural"))[:80]} for line in (s.get("dialogue_lines") or [])[:20] if isinstance(line, dict)],
             "image_prompt": str(s.get("image_prompt", ""))[:3000],
             "video_prompt": str(s.get("video_prompt", ""))[:3000],
             "sound_design": str(s.get("sound_design", ""))[:800],
@@ -101,8 +103,8 @@ def build_plan(db: Session, job: VideoJob):
         "Create a complete pre-production package. Infer reasonable defaults. "
         "Return JSON with title, logline, language, format, duration_seconds, "
         "aspect_ratio, visual_style, characters, scenes, voiceover, music_direction, render_spec. "
-        "Each character has name, role, appearance, voice. Each scene has duration_seconds, "
-        "visual_description, camera, action, dialogue, image_prompt, video_prompt, sound_design. "
+        "Each character has name, role, appearance, voice and optional voice_id. Each scene has duration_seconds, "
+        "visual_description, camera, action, dialogue, dialogue_lines, image_prompt, video_prompt, sound_design. "
         "render_spec has resolution, fps, codec, container. Create 3-8 scenes where suitable. "
         "Do not include executable code or external URLs.\n\nVIDEO IDEA:\n" +
         job.prompt[:12000] + skill_text
