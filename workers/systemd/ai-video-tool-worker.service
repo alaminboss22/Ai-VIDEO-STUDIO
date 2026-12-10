@@ -1,0 +1,28 @@
+[Unit]
+Description=AI Video Studio isolated GitHub tool worker
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=ai-video-worker
+Group=docker
+WorkingDirectory=/opt/ai-video-studio/backend
+EnvironmentFile=/etc/ai-video-studio/worker.env
+ExecStartPre=/opt/ai-video-studio/workers/validate-worker-host.sh
+ExecStart=/opt/ai-video-studio/.venv/bin/python -m app.sandbox.queue_worker
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=35
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ai-video-studio /var/log/ai-video-studio
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
