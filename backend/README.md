@@ -72,3 +72,17 @@ Running tool jobs can be cancelled by Admin. The API marks them
 container ID written by that execution's Docker `--cidfile`. The API process
 does not call Docker. Cancellation is cooperative at the worker polling
 interval and is confirmed only after the Docker CLI exits.
+
+
+## Worker shutdown and live Docker verification
+
+SIGINT/SIGTERM stops the worker from claiming new jobs. A currently executing
+job is allowed to finish (bounded by the sandbox wall-clock limit), its
+database session is closed, and then the worker exits. This drain behavior
+avoids abandoning a container during ordinary deployments. A hard kill or
+host failure remains a crash scenario and is handled as an interrupted job;
+operators should inspect it before retrying.
+
+Opt-in live Docker tests are documented in workers/README.md. They require a
+preloaded immutable image digest and are intentionally excluded from ordinary
+CI and public API deployment.
