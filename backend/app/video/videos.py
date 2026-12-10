@@ -154,7 +154,7 @@ def run_one_video_clip_job(db: Session):
         job.finished_at = now_utc()
         action = "video_job.clips_failed"
     db.add(AuditLog(actor_user_id=None, action=action, target_type="video_job",
-        target_id=job.id, details_json={"generated_clips": len(completed) + max(0, len(generated) - len(plan.get("generated_assets", [])))}))
+        target_id=job.id, details_json={"generated_clips": len([item for item in generated if item.get("kind") == "scene_video"])}))
     db.commit()
     return {"id": job.id, "status": job.status, "stage": job.stage,
             "progress": job.progress, "generated_clips": len([a for a in generated if a.get("kind") == "scene_video"])}
