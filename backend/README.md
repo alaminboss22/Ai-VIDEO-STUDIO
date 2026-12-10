@@ -42,7 +42,7 @@ Use a production database URL, `SESSION_COOKIE_SECURE=true`, HTTPS, a private en
 - `GET /api/admin/providers`, `PUT /api/admin/providers/{provider}`
 - `POST /api/admin/providers/{provider}/test`
 - `GET/POST /api/admin/models`
-- `GET/POST /api/admin/skills`
+- `GET/POST /api/admin/skills`, `POST /api/admin/skills/upload` (validated `.md` / `.zip`)
 - `GET/POST /api/admin/github/repositories`
 - `GET /api/admin/jobs`, `GET /api/admin/audit-logs`
 
@@ -50,4 +50,4 @@ Only users provisioned with the `admin` role can access admin routes. Public reg
 
 ## Current implementation boundary
 
-The User Site persists accounts, projects, conversations, and messages. The Admin Panel manages provider configuration, model catalogue records, Skills metadata/content, registered GitHub repositories, users, jobs and audit records. OpenAI and Google Gemini have live credential checks using bounded HTTP requests; test results are sanitized and audit-logged. Other providers can be configured but their live test adapters are not implemented yet. LLM chat generation, video/audio generation, GitHub tool scanning/execution, and background video rendering still require their dedicated adapters/workers.
+The User Site persists accounts, projects, conversations, and messages. The Admin Panel manages provider configuration, model catalogue records, Skills metadata/content, registered GitHub repositories, users, jobs and audit records. OpenAI and Google Gemini have live credential checks using bounded HTTP requests; test results are sanitized and audit-logged. Other providers can be configured but their live test adapters are not implemented yet. Admin can upload `.md` or `.zip` Skills; the importer requires exactly one `SKILL.md`, checks archive paths, symlinks, entry count, compressed/uncompressed size and compression ratio, and reads the Markdown without extracting or executing package files. LLM chat generation, video/audio generation, GitHub tool scanning/execution, and background video rendering still require their dedicated adapters/workers.
