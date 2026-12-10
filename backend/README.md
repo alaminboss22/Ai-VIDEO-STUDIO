@@ -48,6 +48,9 @@ Use a production database URL, `SESSION_COOKIE_SECURE=true`, HTTPS, a private en
 - `GET/POST /api/admin/models`
 - `GET/POST /api/admin/skills`, `POST /api/admin/skills/upload` (validated `.md` / `.zip`)
 - `GET/POST /api/admin/github/repositories`
+- `POST /api/admin/github/repositories/{id}/scan` (bounded, read-only Git tree inventory)
+- `GET /api/admin/github/repositories/{id}/tools`
+- `POST /api/admin/github/tools/{id}/review` (Admin approve/reject; approval does not execute code)
 - `GET /api/admin/jobs`, `GET /api/admin/audit-logs`
 
 Only users provisioned with the `admin` role can access admin routes. Public registration always creates a normal user. Provider credentials are encrypted at rest with Fernet and are never included in provider list responses.
