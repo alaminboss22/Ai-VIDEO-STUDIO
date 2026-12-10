@@ -63,4 +63,6 @@ def test_queue_claim_is_single_winner():
         assert claim_one(db) is None
         job=db.get(ToolExecutionJob,job_id)
         assert job.status=="running"
+        assert job.stage=="starting"
+        assert job.progress==5
         assert job.attempt_count==1
