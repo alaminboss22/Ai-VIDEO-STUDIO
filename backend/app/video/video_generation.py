@@ -41,7 +41,8 @@ def _video_uri(operation):
     except (KeyError, IndexError, TypeError) as exc:
         raise VideoProviderError("Video provider completed without a downloadable video.") from exc
     parsed = urlparse(uri)
-    if parsed.scheme != "https" or parsed.hostname != "generativelanguage.googleapis.com":
+    if (parsed.scheme != "https" or parsed.hostname != "generativelanguage.googleapis.com"
+            or parsed.port not in (None, 443) or parsed.username or parsed.password):
         raise VideoProviderError("Video provider returned an unsupported video location.")
     return uri
 
@@ -49,7 +50,7 @@ def _video_uri(operation):
 def generate_video(api_key: str, model: str, prompt: str, image_bytes: bytes,
                    image_mime: str, aspect_ratio: str = "9:16", duration_seconds: int = 8):
     """Submit image-to-video, poll the provider operation, then download bounded MP4 bytes."""
-    if not model.startswith("veo-"):
+    if not re.fullmatch(r"veo-[A-Za-z0-9._-]{1,100}", model):
         raise VideoProviderError("Use a supported Google Veo model identifier (veo-*).")
     if not prompt or len(prompt) > 6000:
         raise VideoProviderError("Video prompt must contain 1 to 6000 characters.")
@@ -93,10 +94,18 @@ def generate_video(api_key: str, model: str, prompt: str, image_bytes: bytes,
             else:
                 raise VideoProviderError("Google Veo generation timed out; retry the scene later.")
             uri = _video_uri(operation)
-            downloaded = client.get(uri, params={"key": api_key})
-            if downloaded.status_code >= 400:
-                raise VideoProviderError("Google Veo video download failed.")
-            raw = downloaded.content
+            chunks = bytearray()
+            with client.stream("GET", uri, params={"key": api_key}) as downloaded:
+                if downloaded.status_code >= 400:
+                    raise VideoProviderError("Google Veo video download failed.")
+                length = downloaded.headers.get("content-length")
+                if length and int(length) > MAX_VIDEO_BYTES:
+                    raise VideoProviderError("Generated video exceeds the 100 MB limit.")
+                for chunk in downloaded.iter_bytes(1024 * 1024):
+                    chunks.extend(chunk)
+                    if len(chunks) > MAX_VIDEO_BYTES:
+                        raise VideoProviderError("Generated video exceeds the 100 MB limit.")
+            raw = bytes(chunks)
     except VideoProviderError:
         raise
     except httpx.TimeoutException as exc:
