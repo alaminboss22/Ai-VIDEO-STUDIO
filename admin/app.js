@@ -11,4 +11,4 @@ $("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout"
 $("#refreshProviders").onclick=loadProviders;$("#refreshUsers").onclick=loadUsers;
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=true);const id=b.dataset.view;$("#"+id+"View").hidden=false;$("#pageTitle").textContent=b.textContent.trim();if(id==="providers")loadProviders();if(id==="users")loadUsers();if(id==="audit")loadAudit()}));
 $("#menu").onclick=()=>document.querySelector(".sidebar").classList.toggle("open");
-(async()=>{try{const me=await api("/api/auth/me");if(me.role==="admin")showAdmin(me)}catch{}})();
+(async()=>{try{const me=await api("/api/auth/me");csrf=(await api("/api/auth/csrf")).csrf_token;if(me.role==="admin")showAdmin(me)}catch{}})();
