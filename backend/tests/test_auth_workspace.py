@@ -133,3 +133,36 @@ def test_video_image_generation_queue_is_owner_scoped():
     foreign=other.post(f"/api/video-jobs/{job_id}/generate-images",json={},
         headers={"X-CSRF-Token":other_user.json()["csrf_token"]})
     assert foreign.status_code==404
+
+
+def test_video_clip_generation_queue_is_owner_scoped():
+    from app.database import SessionLocal
+    from app.models import VideoJob
+    client=TestClient(app)
+    registered=client.post("/api/auth/register",json={
+        "email":f"{uuid4().hex}@example.com","password":"a-long-test-password-123","display_name":"Clip Producer"
+    })
+    assert registered.status_code==201
+    user_id=registered.json()["user"]["id"]
+    csrf=registered.json()["csrf_token"]
+    with SessionLocal() as db:
+        job=VideoJob(owner_id=user_id,prompt="A little robot explores a forest.",
+            status="images_ready",stage="image_assets_complete",progress=100,
+            plan_json={"title":"Forest Robot","scenes":[{"video_prompt":"Robot walks forward"}],
+                "generated_assets":[{"kind":"scene","index":0,"asset_id":str(uuid4())}]})
+        db.add(job);db.commit();db.refresh(job)
+        job_id=job.id
+    queued=client.post(f"/api/video-jobs/{job_id}/generate-video",json={},
+        headers={"X-CSRF-Token":csrf})
+    assert queued.status_code==202,queued.text
+    assert queued.json()["status"]=="queued_video"
+    again=client.post(f"/api/video-jobs/{job_id}/generate-video",json={},
+        headers={"X-CSRF-Token":csrf})
+    assert again.status_code==409
+    other=TestClient(app)
+    other_user=other.post("/api/auth/register",json={
+        "email":f"{uuid4().hex}@example.com","password":"a-long-test-password-123","display_name":"Other User"
+    })
+    foreign=other.post(f"/api/video-jobs/{job_id}/generate-video",json={},
+        headers={"X-CSRF-Token":other_user.json()["csrf_token"]})
+    assert foreign.status_code==404
