@@ -2,9 +2,11 @@
 from __future__ import annotations
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
+import time
 from dataclasses import dataclass
 
 MAX_SOURCE_BYTES = 256 * 1024
@@ -13,6 +15,9 @@ MAX_OUTPUT_BYTES = 64 * 1024
 MAX_WALL_SECONDS = 15
 
 class SandboxError(RuntimeError):
+    pass
+
+class SandboxCancelled(SandboxError):
     pass
 
 @dataclass(frozen=True)
@@ -48,8 +53,25 @@ print(json.dumps({"exit_code": code, "stdout": read_limited(out_path),
                   "stderr": read_limited(err_path)}, separators=(",", ":"), ensure_ascii=False))
 """
 
+
+def _kill_cidfile_container(docker_binary: str, cid_path: str) -> bool:
+    """Kill only the container ID created by this invocation's --cidfile."""
+    try:
+        with open(cid_path, "r", encoding="ascii") as stream:
+            container_id = stream.read(128).strip()
+    except OSError:
+        return False
+    if not re.fullmatch(r"[0-9a-fA-F]{12,64}", container_id):
+        return False
+    try:
+        subprocess.run([docker_binary, "kill", container_id], capture_output=True,
+                       text=True, timeout=3, check=False)
+        return True
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
 def run_python_tool(source: bytes, input_data: dict, *, image: str = "python:3.12-alpine",
-                    docker_binary: str = "docker") -> SandboxResult:
+                    docker_binary: str = "docker", cancel_check=None) -> SandboxResult:
     if not isinstance(source, bytes) or not source or len(source) > MAX_SOURCE_BYTES:
         raise SandboxError("Tool source is empty or exceeds the 256 KiB limit")
     if not isinstance(input_data, dict):
@@ -74,7 +96,7 @@ def run_python_tool(source: bytes, input_data: dict, *, image: str = "python:3.1
             os.chmod(path, 0o444)
         command = [
             binary, "run", "--rm", "--pull=never",
-            "--network=none", "--read-only",
+            "--network=none", "--read-only", "--cidfile", os.path.join(directory, "container.cid"),
             "--memory=128m", "--memory-swap=128m", "--cpus=0.50",
             "--pids-limit=32", "--ulimit=nofile=64:64",
             "--cap-drop=ALL", "--security-opt=no-new-privileges",
@@ -84,11 +106,41 @@ def run_python_tool(source: bytes, input_data: dict, *, image: str = "python:3.1
             "--workdir=/tmp", "--entrypoint=python",
             image, "-I", "-B", "-c", _WRAPPER,
         ]
+        cid_path = os.path.join(directory, "container.cid")
+        process = None
+        started = time.monotonic()
         try:
-            completed = subprocess.run(command, capture_output=True, text=True,
-                                       timeout=MAX_WALL_SECONDS, check=False)
-        except subprocess.TimeoutExpired as exc:
-            raise SandboxError("Sandbox exceeded the 15-second wall-clock limit") from exc
+            process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            while True:
+                try:
+                    stdout, stderr = process.communicate(timeout=0.2)
+                    break
+                except subprocess.TimeoutExpired:
+                    if cancel_check and cancel_check():
+                        _kill_cidfile_container(binary, cid_path)
+                        try:
+                            process.communicate(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.communicate()
+                        raise SandboxCancelled("Sandbox job was cancelled")
+                    if time.monotonic() - started > MAX_WALL_SECONDS:
+                        _kill_cidfile_container(binary, cid_path)
+                        try:
+                            process.communicate(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.communicate()
+                        raise SandboxError("Sandbox exceeded the 15-second wall-clock limit")
+            class Completed:
+                returncode = process.returncode
+            completed = Completed()
+            completed.stdout = stdout
+            completed.stderr = stderr
+        except SandboxCancelled:
+            raise
+        except SandboxError:
+            raise
         except OSError as exc:
             raise SandboxError("Docker sandbox could not be started") from exc
         if completed.returncode != 0:
