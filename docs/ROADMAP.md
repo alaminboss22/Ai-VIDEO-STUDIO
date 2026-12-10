@@ -67,3 +67,17 @@ The repository scanner and Admin approval workflow are implemented. A separate w
 - [x] Automatic dedicated worker polling loop with graceful SIGINT/SIGTERM shutdown
 - [x] Tool job progress stage and progress indicator
 - [ ] Worker crash lease recovery/retry, running container cancellation, live Docker validation
+
+
+## AI video production pipeline
+
+- [x] Persistent video job queue with owner-scoped status/detail API
+- [x] Separate AI pre-production worker using configured text providers and optional Skills
+- [x] Validated structured production package: characters, scenes, prompts, voiceover, music and render spec
+- [x] User Site production package viewer and Admin stage visibility
+- [ ] Image generation adapters and character reference asset generation
+- [ ] Video generation adapters and scene clip generation
+- [ ] TTS, dialogue alignment and lip-sync
+- [ ] FFmpeg assembly, captions, audio mix, MP4 export and media QC
+
+The current successful state is preproduction_complete / plan_ready only. It does not mean an MP4 has been rendered.
