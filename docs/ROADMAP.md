@@ -1,47 +1,53 @@
-# Implementation Roadmap
+# Backend
 
-## Stage 0 — Repository foundation
-- [x] Establish clean repository and project rules
-- [x] Add architecture, security, and roadmap documents
-- [x] Add application skeleton and automated checks
+## Local development
 
-## Stage 1 — Product foundation
-- [x] Mobile-first User Site and separate Admin Panel foundations
-- [x] Backend health, auth, projects, conversations, messages, and private file APIs
-- [x] Database models, initial Alembic migration, and automated tests
-- [x] Admin-only role protection and first-admin bootstrap command
-- [ ] Complete browser-level UX pass and account-management controls
+```bash
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+alembic upgrade head
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
 
-## Stage 2 — AI provider system
-- [x] Encrypted credential storage and redacted provider listing
-- [x] Admin-managed provider records and model catalogue records
-- [x] Provider adapter contract and live OpenAI/Gemini credential checks (bounded timeout, sanitized result, audit log)
-- [ ] Manual/Auto routing, timeouts, retries, usage accounting
+Set `SECRET_ENCRYPTION_KEY` in `.env` before saving provider credentials. Generate one with:
 
-## Stage 3 — Skills
-- [x] Skill registry database and Admin Panel metadata/content registration
-- [x] Secure SKILL.md and ZIP upload pipeline (no extraction/execution; path, symlink, entry, size and compression checks)
-- [ ] Archive/path validation and prompt-injection boundaries
-- [ ] Project skill attachment, planning, and output validation
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
 
-## Stage 4 — GitHub tools
-- [x] Admin repository registry
-- [ ] README/tree/dependency scanner
-- [ ] Tool manifest and static validation
-- [ ] Isolated sandbox execution with resource limits and explicit approval
+Create the first administrator from the backend directory. Never place the admin password in source control:
 
-## Stage 5 — Video production
-- [x] Video job and media asset database foundations
-- [ ] Script, character bible, storyboard, scene/shot schemas
-- [ ] Image/video/voice provider adapters
-- [ ] Audio alignment and lip-sync integration
-- [ ] Timeline assembly and FFmpeg rendering
-- [ ] Quality checks, preview, and export
+```bash
+ADMIN_EMAIL="admin@example.com" ADMIN_PASSWORD="use-a-long-unique-password" python -m app.bootstrap_admin
+```
 
-## Stage 6 — Reliability and deployment
-- [x] Backend CI tests and frontend JavaScript syntax checks
-- [ ] End-to-end tests and security review
-- [ ] Job observability, cancellation, retries, and recovery
-- [ ] Deployment configuration, backups, and operational guide
+Use a production database URL, `SESSION_COOKIE_SECURE=true`, HTTPS, a private encryption key, and a protected secret manager before public deployment.
 
-A checkbox is marked complete only after implementation and verification, not merely design. Live AI generation and production deployment are not yet complete.
+## User API
+
+- `GET /api/health`
+- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`
+- `GET /api/auth/me`, `GET /api/auth/csrf`
+- `GET/POST /api/projects`
+- `GET/POST /api/conversations`
+- `GET/POST /api/conversations/{id}/messages`
+- `POST /api/files/upload`, `GET /api/files`, `GET /api/files/{id}` (authenticated private uploads)
+
+## Admin API
+
+- `GET /api/admin/overview`
+- `GET /api/admin/users`
+- `GET /api/admin/providers`, `PUT /api/admin/providers/{provider}`
+- `POST /api/admin/providers/{provider}/test`
+- `GET/POST /api/admin/models`
+- `GET/POST /api/admin/skills`, `POST /api/admin/skills/upload` (validated `.md` / `.zip`)
+- `GET/POST /api/admin/github/repositories`
+- `GET /api/admin/jobs`, `GET /api/admin/audit-logs`
+
+Only users provisioned with the `admin` role can access admin routes. Public registration always creates a normal user. Provider credentials are encrypted at rest with Fernet and are never included in provider list responses.
+
+## Current implementation boundary
+
+The User Site persists accounts, projects, conversations, and messages. The Admin Panel manages provider configuration, model catalogue records, Skills metadata/content, registered GitHub repositories, users, jobs and audit records. OpenAI and Google Gemini have live credential checks using bounded HTTP requests; test results are sanitized and audit-logged. Other providers can be configured but their live test adapters are not implemented yet. Admin can upload `.md` or `.zip` Skills; the importer requires exactly one `SKILL.md`, checks archive paths, symlinks, entry count, compressed/uncompressed size and compression ratio, and reads the Markdown without extracting or executing package files. LLM chat generation, video/audio generation, GitHub tool scanning/execution, and background video rendering still require their dedicated adapters/workers.
