@@ -65,3 +65,10 @@ The User Site persists accounts, projects, conversations, and messages. The Admi
 
 The repository scanner and Admin approval workflow are implemented. A separate worker-side Docker runner now provides a restricted Python-only execution primitive: no network, read-only root/source mount, non-root UID, dropped capabilities, no-new-privileges, 128 MiB RAM, 0.5 CPU, 32 process limit, 15-second wall-clock limit, and bounded input/output. The runner rejects mutable image tags and requires an immutable image digest already present locally. Execution remains disabled by default and is not exposed as an API endpoint. A persistent queue, owner-scoped job history, Admin job listing/cancellation/manual retry, stale-claim recovery (interrupted, never auto-requeued), and a separate worker consumer are implemented. Automatic polling/broker dispatch, running-job cancellation, non-Python runtimes, and live Docker integration tests remain pending. Do not enable the sandbox in the public API service; deploy a separate worker with a dedicated Docker host/runtime.
 
+
+
+Running tool jobs can be cancelled by Admin. The API marks them
+`cancelling`; the dedicated worker polls this flag and targets only the
+container ID written by that execution's Docker `--cidfile`. The API process
+does not call Docker. Cancellation is cooperative at the worker polling
+interval and is confirmed only after the Docker CLI exits.
