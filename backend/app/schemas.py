@@ -47,3 +47,23 @@ class MessageOutput(BaseModel):
     content:str
     created_at:datetime
     model_config=ConfigDict(from_attributes=True)
+
+class VideoJobCreate(BaseModel):
+    prompt:str=Field(min_length=5,max_length=12000)
+    project_id:str|None=None
+    skill_id:str|None=None
+    reasoning_level:str=Field(default="medium",pattern="^(low|medium|high)$")
+    model_preference:str=Field(default="auto",max_length=120)
+class VideoJobOutput(BaseModel):
+    id:str
+    project_id:str|None
+    status:str
+    progress:int
+    prompt:str
+    skill_id:str|None
+    reasoning_level:str
+    model_preference:str
+    output_url:str|None
+    created_at:datetime
+    updated_at:datetime
+    model_config=ConfigDict(from_attributes=True)
