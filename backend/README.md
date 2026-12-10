@@ -96,3 +96,16 @@ Admin-only monitoring endpoints:
 - GET /api/admin/tool-jobs/{job_id}/logs — persisted execution lifecycle events from the audit log.
 
 The worker must run on a dedicated Docker host. Its Docker group membership is effectively root-equivalent; do not grant Docker socket access to the public API service or to tool containers.
+
+## AI video pre-production worker
+
+The first video pipeline stage is implemented as a separate, non-Docker worker:
+
+    cd backend
+    python -m app.video.worker
+
+It atomically claims queued video jobs, selects an enabled OpenAI or Google Gemini text model configured in Admin, applies the selected active Skill as bounded untrusted workflow guidance, and creates a validated JSON production package containing the concept, logline, characters, scene-by-scene visual/image/video prompts, dialogue, voiceover, music direction, and render specification. It stores provider usage and audit events. Jobs move through queued, planning_script, planning_storyboard, and preproduction_complete; successful jobs are status plan_ready with progress 60. This progress does not mean a video file exists.
+
+The User Site can view the saved production package and scene prompts. Admin Jobs shows the current stage and plan title. Install the separate systemd service from workers/systemd/ai-video-production-worker.service and configure workers/deploy/video-worker.env.example. This worker needs outbound access to the configured AI provider and the shared database, but does not need Docker access. Keep it isolated from the public API process.
+
+Not yet implemented: image generation, video model adapters, TTS, lip-sync, compositing, FFmpeg rendering, MP4 storage/export, and final media quality checks. Never label a plan_ready job as rendered or expose a fake output URL.
