@@ -94,7 +94,7 @@ def create_video_job(payload:VideoJobCreate,db:DbSession,user:CurrentUser,_csrf:
         raise HTTPException(404,detail="Selected Skill is unavailable")
     job=VideoJob(owner_id=user.id,project_id=payload.project_id,prompt=payload.prompt.strip(),
                  skill_id=payload.skill_id,reasoning_level=payload.reasoning_level,
-                 model_preference=payload.model_preference,status="awaiting_engine",progress=0)
+                 model_preference=payload.model_preference,status="queued",stage="queued",progress=0)
     db.add(job);db.commit();db.refresh(job)
     return job
 
@@ -102,6 +102,13 @@ def create_video_job(payload:VideoJobCreate,db:DbSession,user:CurrentUser,_csrf:
 def list_video_jobs(db:DbSession,user:CurrentUser):
     return db.scalars(select(VideoJob).where(VideoJob.owner_id==user.id)
                       .order_by(VideoJob.created_at.desc()).limit(100)).all()
+
+@router.get("/video-jobs/{job_id}",response_model=VideoJobOutput)
+def get_video_job(job_id:str,db:DbSession,user:CurrentUser):
+    job=db.scalar(select(VideoJob).where(VideoJob.id==job_id,VideoJob.owner_id==user.id))
+    if not job:
+        raise HTTPException(404,detail="Video job not found")
+    return job
 
 @router.get("/models")
 def list_user_models(db:DbSession,user:CurrentUser):
