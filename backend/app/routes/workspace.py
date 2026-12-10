@@ -338,7 +338,7 @@ def attach_background_music(job_id:str,payload:SoundtrackAttach,db:DbSession,
     plan=dict(job.plan_json)
     assets=[a for a in (plan.get("generated_assets") or [])
             if a.get("kind") not in {"background_music","music"}]
-    assets.append({"asset_id":asset.id,"url":f"/api/files/{asset.id}",
+    assets.append({"asset_id":asset.id,"url":f"/api/files/{asset.id}/audio",
         "filename":asset.filename,"mime_type":asset.mime_type,
         "size_bytes":asset.size_bytes,"kind":"background_music","index":0})
     plan["generated_assets"]=assets
@@ -423,11 +423,11 @@ def preview_audio_file(asset_id:str,db:DbSession,user:CurrentUser):
     asset=db.scalar(select(MediaAsset).where(MediaAsset.id==asset_id,MediaAsset.owner_id==user.id))
     if not asset:
         raise HTTPException(404,detail="File not found")
-    if asset.mime_type!="audio/wav":
-        raise HTTPException(415,detail="Only WAV audio assets can be previewed")
+    if not asset.mime_type.startswith("audio/"):
+        raise HTTPException(415,detail="Only audio assets can be previewed")
     target=Path(settings.upload_dir)/asset.storage_key
     if not target.is_file():
         raise HTTPException(404,detail="Stored file is missing")
-    return FileResponse(target,media_type="audio/wav",filename=asset.filename,
+    return FileResponse(target,media_type=asset.mime_type,filename=asset.filename,
                         content_disposition_type="inline")
 
