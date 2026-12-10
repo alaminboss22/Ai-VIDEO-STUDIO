@@ -75,3 +75,15 @@ automatic retry could duplicate work. Admin can explicitly queue a new attempt
 for a failed/interrupted job; the original record remains in history. This is
 operator-approved retry, not an exactly-once guarantee. Running container
 cancellation is still pending; only queued jobs can currently be cancelled.
+
+
+## Running-job cancellation
+
+Admin cancellation changes a running job to `cancelling`. The dedicated
+worker polls that state while Docker is running. Each Docker invocation writes
+its own `--cidfile`; cancellation validates the resulting hexadecimal
+container ID and issues `docker kill <that-id>` only. It retries briefly to
+cover the container-creation race and reports cancellation only after the
+Docker CLI exits. The API process never receives Docker access. If termination
+cannot be confirmed, the job is marked failed rather than falsely reported as
+cancelled. Queued jobs can still be cancelled without starting a container.
