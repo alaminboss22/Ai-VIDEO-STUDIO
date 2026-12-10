@@ -1,0 +1,27 @@
+[Unit]
+Description=AI Video Studio pre-production planning worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ai-video-video
+Group=ai-video-video
+WorkingDirectory=/opt/ai-video-studio/backend
+EnvironmentFile=/etc/ai-video-studio/video-worker.env
+ExecStart=/opt/ai-video-studio/.venv/bin/python -m app.video.worker
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+StateDirectory=ai-video-studio-video
+LogsDirectory=ai-video-studio-video
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
