@@ -273,3 +273,21 @@ def cancel_tool_execution_job(job_id:str,db:DbSession,admin:Admin,_csrf=Depends(
         target_type="tool_execution_job",target_id=job.id,details_json={}))
     db.commit()
     return {"ok":True,"id":job.id,"status":job.status}
+
+
+@router.post("/tool-jobs/{job_id}/retry",status_code=202)
+def retry_tool_execution_job(job_id:str,db:DbSession,admin:Admin,_csrf=Depends(require_csrf)):
+    from uuid import uuid4
+    from app.models import ToolExecutionJob
+    source=db.get(ToolExecutionJob,job_id)
+    if not source: raise HTTPException(status_code=404,detail="Tool job not found")
+    if source.status not in {"failed","interrupted"}:
+        raise HTTPException(status_code=409,detail="Only failed or interrupted jobs can be retried")
+    retry=ToolExecutionJob(id=str(uuid4()),owner_id=source.owner_id,tool_id=source.tool_id,
+        input_json=source.input_json or {},status="queued",stage="queued",progress=0)
+    db.add(retry)
+    db.flush()
+    db.add(AuditLog(actor_user_id=admin.id,action="github.tool_job.retry",
+        target_type="tool_execution_job",target_id=retry.id,details_json={"source_job_id":source.id}))
+    db.commit()
+    return {"ok":True,"id":retry.id,"status":retry.status,"retry_of":source.id}
