@@ -7,7 +7,7 @@ from fastapi import APIRouter,Depends,HTTPException,UploadFile,File
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 from app.dependencies import DbSession,get_current_user,require_csrf
-from app.models import Conversation,Message,Project,User,UserSession,MediaAsset,VideoJob,Skill,ApiProvider,AiModel,UsageLog,now_utc,GithubTool,GithubRepository,ToolExecutionJob
+from app.models import Conversation,Message,Project,User,UserSession,AuditLog,MediaAsset,VideoJob,Skill,ApiProvider,AiModel,UsageLog,now_utc,GithubTool,GithubRepository,ToolExecutionJob
 from app.settings import settings
 from fastapi.responses import FileResponse
 from app.schemas import ConversationCreate,ConversationOutput,MessageCreate,MessageOutput,ProjectCreate,ProjectOutput,VideoJobCreate,VideoJobOutput,AgentRespondInput,AgentRespondOutput
