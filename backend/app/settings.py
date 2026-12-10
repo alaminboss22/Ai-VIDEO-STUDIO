@@ -7,6 +7,8 @@ class Settings(BaseSettings):
     session_ttl_hours:int=168
     secret_encryption_key:str=""
     github_token:str=""
+    sandbox_enabled:bool=False
+    sandbox_image:str="python:3.12-alpine"
     upload_dir:str="./storage/uploads"
     max_upload_mb:int=30
     cors_origins:list[str]=["http://127.0.0.1:8080","http://localhost:8080"]
