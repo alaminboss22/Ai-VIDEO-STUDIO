@@ -46,3 +46,7 @@ def logout(response:Response,db:DbSession,session:Annotated[UserSession,Depends(
     response.delete_cookie(settings.session_cookie_name,path="/",httponly=True,secure=settings.session_cookie_secure,samesite="lax")
 @router.get("/me",response_model=UserOutput)
 def me(user:Annotated[User,Depends(get_current_user)]): return user
+
+@router.get("/csrf")
+def csrf_token(session: Annotated[UserSession, Depends(get_current_session)]):
+    return {"csrf_token": session.csrf_token}
