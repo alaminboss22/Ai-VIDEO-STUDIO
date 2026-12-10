@@ -136,3 +136,12 @@ It atomically claims queued video jobs, selects an enabled OpenAI or Google Gemi
 The User Site can view the saved production package and scene prompts. Admin Jobs shows the current stage and plan title. Install the separate systemd service from workers/systemd/ai-video-production-worker.service and configure workers/deploy/video-worker.env.example. This worker needs outbound access to the configured AI provider and the shared database, but does not need Docker access. Keep it isolated from the public API process.
 
 Not yet implemented: image generation, video model adapters, TTS, lip-sync, compositing, FFmpeg rendering, MP4 storage/export, and final media quality checks. Never label a plan_ready job as rendered or expose a fake output URL.
+
+
+## Character reference and scene image generation
+
+After a video job reaches `plan_ready`, the owner can select **Generate character & scene images** in the User Site. The separate video worker claims the image task and uses an enabled Admin-registered model with capability `image` from either the `openai` or `google_gemini` provider. Register the exact image model identifier under Admin → Models and enable the provider with its encrypted API key. OpenAI GPT Image models and Gemini native image-generation models are supported by fixed HTTPS endpoints; no arbitrary provider URL is accepted.
+
+The worker creates up to 4 character reference illustrations followed by up to 8 scene storyboard keyframes per request (12 images maximum), stores validated PNG/JPEG/WebP bytes in private MediaAsset storage, and writes owner-scoped asset IDs into the video production plan. User image access goes through the authenticated `GET /api/files/{asset_id}` route. Failed image jobs can be retried; already completed character/scene assets are skipped to avoid duplicate generation. Image provider calls can incur charges. Do not enable an image model until its billing and model identifier have been checked.
+
+This stage generates static reference/keyframe images only. It does not create animated clips, feed image references back into image-to-video generation, perform lip-sync, or render MP4. The video worker needs network access to the configured image provider and write access to the private upload directory; it does not require Docker.
