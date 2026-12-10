@@ -6,6 +6,8 @@ class Settings(BaseSettings):
     session_cookie_secure:bool=False
     session_ttl_hours:int=168
     secret_encryption_key:str=""
+    upload_dir:str="./storage/uploads"
+    max_upload_mb:int=30
     cors_origins:list[str]=["http://127.0.0.1:8080","http://localhost:8080"]
     model_config=SettingsConfigDict(env_file=".env",env_file_encoding="utf-8",extra="ignore")
 settings=Settings()
