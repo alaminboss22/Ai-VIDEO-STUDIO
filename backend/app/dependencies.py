@@ -21,7 +21,7 @@ def get_current_session(db:DbSession,token:Annotated[str|None,Cookie(alias=setti
     return item
 def get_current_user(db:DbSession,session:Annotated[UserSession,Depends(get_current_session)])->User:
     user=db.get(User,session.user_id)
-    if not user: raise HTTPException(401,detail="User no longer exists")
+    if not user or not user.is_active: raise HTTPException(401,detail="User account is unavailable")
     return user
 def require_csrf(session:Annotated[UserSession,Depends(get_current_session)],csrf:Annotated[str|None,Header(alias="X-CSRF-Token")]=None)->UserSession:
     if not csrf or not secrets.compare_digest(csrf,session.csrf_token):
