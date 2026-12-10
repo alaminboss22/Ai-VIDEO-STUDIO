@@ -56,3 +56,10 @@ The User Site persists accounts, projects, conversations, and messages. The Admi
 
 The repository scanner and Admin approval workflow are implemented. A separate worker-side Docker runner now provides a restricted Python-only execution primitive: no network, read-only root/source mount, non-root UID, dropped capabilities, no-new-privileges, 128 MiB RAM, 0.5 CPU, 32 process limit, 15-second wall-clock limit, and bounded input/output. The runner rejects mutable image tags and requires an immutable image digest already present locally. Execution remains disabled by default and is not exposed as an API endpoint. Queue dispatch, execution history/status, cancellation, Admin run controls, non-Python runtimes, and live Docker integration tests remain pending. Do not enable the sandbox in the public API service; deploy a separate worker with a dedicated Docker host/runtime.
 
+
+
+## Tool execution queue
+- [x] Persistent owner-scoped queue for Admin-approved Python tools
+- [x] Admin job visibility and queued-job cancellation
+- [x] Separate worker-side atomic claim and Docker sandbox handoff
+- [ ] Automatic worker polling/broker, running-job cancellation, and live Docker end-to-end validation
