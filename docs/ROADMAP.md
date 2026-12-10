@@ -79,7 +79,7 @@ The repository scanner and Admin approval workflow are implemented. A separate w
 - [x] User Site production package viewer and Admin stage visibility
 - [ ] Image generation adapters and character reference asset generation
 - [x] Google Gemini Omni image-to-video adapter and owner-triggered scene clip generation
-- [ ] TTS, dialogue alignment and lip-sync
+- [x] Google Vertex AI Gemini 3.8 TTS narration and per-scene dialogue audio assets\n- [ ] Word-level dialogue alignment, character-specific voices and lip-sync
 - [ ] FFmpeg assembly, captions, audio mix, MP4 export and media QC
 
 The current successful state is preproduction_complete / plan_ready only. It does not mean an MP4 has been rendered.
@@ -109,3 +109,18 @@ This stage creates up to 6 independent 8-second 720p scene clips per job using G
 
 
 Provider API note: Google retired the Gemini Developer API Veo model family in October 2026. The implemented adapter therefore targets `gemini-omni-1.2-flash` through the `v1beta/interactions` API, not the retired Veo `:predictLongRunning` endpoint. The adapter requests inline MP4 output, polls the stored interaction, and bounds response size. Availability, account tier, regional access and billing are controlled by Google and must be verified on the configured API project.
+
+
+### Narration and dialogue audio generation
+
+- [x] Fixed Vertex AI Gemini 3.8 Flash TTS adapter using Google Cloud ADC
+- [x] Admin provider/model registration with `google_vertex` and `audio` capability
+- [x] User-triggered owner-scoped audio generation queue
+- [x] Narration and each non-empty scene dialogue stored as separate private WAV assets
+- [x] Authenticated inline audio playback in User Site
+- [x] Retry skips already generated audio assets
+- [ ] Per-character voice assignment and multi-speaker synthesis
+- [ ] Word-level timestamps, subtitles and lip-sync
+- [ ] Live Google Cloud credential test and worker deployment
+
+This stage requires `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, and Google Cloud Application Default Credentials on the video worker. Configure an enabled Admin provider with ID `google_vertex` and an enabled `gemini-3.8-flash-tts` model with capability `audio`. The current implementation uses the `Kore` voice with narration/dialogue style instructions; it does not yet align audio to scene video or mix a finished soundtrack.
