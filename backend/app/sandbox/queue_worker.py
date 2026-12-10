@@ -1,11 +1,4 @@
-"""Long-running queue worker entry point.
-
-Start from the backend directory:
-    python -m app.sandbox.queue_worker
-
-Run this only on a dedicated worker host with Docker installed. The public API
-must not share this process or Docker access.
-"""
+"""Dedicated polling worker. SIGINT/SIGTERM drains the current job then exits."""
 import logging
 import signal
 import time
