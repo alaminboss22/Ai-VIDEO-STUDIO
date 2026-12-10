@@ -1,0 +1,39 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Node
+node_modules/
+dist/
+.next/
+
+# Local data and generated media
+data/
+storage/
+uploads/
+outputs/
+renders/
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.webm
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
