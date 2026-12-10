@@ -296,3 +296,46 @@ def retry_tool_execution_job(job_id:str,db:DbSession,admin:Admin,_csrf=Depends(r
         target_type="tool_execution_job",target_id=retry.id,details_json={"source_job_id":source.id}))
     db.commit()
     return {"ok":True,"id":retry.id,"status":retry.status,"retry_of":source.id}
+
+
+@router.get("/worker/health")
+def worker_health(db: DbSession, admin: Admin):
+    from datetime import timedelta
+    from app.models import SystemSetting
+    now = datetime.now(timezone.utc)
+    rows = db.scalars(select(SystemSetting).where(
+        SystemSetting.key.like("worker_health:%")
+    ).order_by(SystemSetting.updated_at.desc()).limit(20)).all()
+    workers = []
+    for row in rows:
+        data = row.value_json or {}
+        try:
+            heartbeat = datetime.fromisoformat(data.get("heartbeat_at", ""))
+            if heartbeat.tzinfo is None:
+                heartbeat = heartbeat.replace(tzinfo=timezone.utc)
+            age = max(0, int((now - heartbeat).total_seconds()))
+        except (TypeError, ValueError):
+            age = None
+        state = data.get("state", "unknown")
+        healthy = age is not None and age <= 45 and state != "stopped"
+        workers.append({**data, "heartbeat_age_seconds": age,
+                        "health": "healthy" if healthy else "stale_or_stopped"})
+    return {"workers": workers, "checked_at": now.isoformat()}
+
+
+@router.get("/tool-jobs/{job_id}/logs")
+def tool_job_execution_logs(job_id: str, db: DbSession, admin: Admin, limit: int = 100):
+    from app.models import ToolExecutionJob
+    job = db.get(ToolExecutionJob, job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Tool job not found")
+    rows = db.scalars(select(AuditLog).where(
+        AuditLog.target_type == "tool_execution_job",
+        AuditLog.target_id == job_id,
+        AuditLog.action.like("tool_job.%")
+    ).order_by(AuditLog.created_at.asc()).limit(max(1, min(limit, 200)))).all()
+    return {"job_id": job_id, "logs": [
+        {"action": row.action, "details": row.details_json or {},
+         "created_at": row.created_at}
+        for row in rows
+    ]}
