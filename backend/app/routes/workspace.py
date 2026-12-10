@@ -139,7 +139,7 @@ def queue_video_images(job_id:str,db:DbSession,user:CurrentUser,_csrf:CsrfSessio
         raise HTTPException(404,detail="Video job not found")
     if not isinstance(job.plan_json,dict):
         raise HTTPException(409,detail="Create a production plan before generating images")
-    if job.status not in {"plan_ready","failed"}:
+    if job.status not in {"plan_ready","audio_ready","failed"}:
         raise HTTPException(409,detail="This video job is already processing or has completed image generation")
     if job.status=="failed" and job.stage!="image_generation_failed":
         raise HTTPException(409,detail="Only image-generation failures can be retried")
@@ -160,7 +160,7 @@ def queue_video_clips(job_id:str,db:DbSession,user:CurrentUser,_csrf:CsrfSession
         raise HTTPException(404,detail="Video job not found")
     if not isinstance(job.plan_json,dict):
         raise HTTPException(409,detail="Create a production plan before generating video clips")
-    if job.status not in {"images_ready","failed"}:
+    if job.status not in {"images_ready","audio_ready","failed"}:
         raise HTTPException(409,detail="Generate scene images first, or wait for the current stage to finish")
     if job.status=="failed" and job.stage!="video_generation_failed":
         raise HTTPException(409,detail="Only video-generation failures can be retried")
