@@ -35,7 +35,7 @@ def _asset_path(root: Path, asset: MediaAsset):
     return path
 
 
-def _probe_duration(ffprobe, path: Path):
+def _probe_duration(ffprobe, path: Path, max_seconds: float = MAX_RENDER_SECONDS):
     result = subprocess.run([ffprobe, "-v", "error", "-show_entries", "format=duration",
         "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
         capture_output=True, text=True, timeout=30, check=False)
@@ -45,7 +45,7 @@ def _probe_duration(ffprobe, path: Path):
         duration = float(result.stdout.strip())
     except (TypeError, ValueError) as exc:
         raise RenderError("A generated media asset has an invalid duration.") from exc
-    if not 0.05 < duration <= MAX_RENDER_SECONDS:
+    if not 0.05 < duration <= max_seconds:
         raise RenderError("A generated media asset duration is outside the supported range.")
     return duration
 
@@ -134,7 +134,7 @@ def render_video_job(db: Session):
             if not asset or not asset.mime_type.startswith("audio/"):
                 continue
             path = _asset_path(root, asset)
-            duration = _probe_duration(ffprobe, path)
+            duration = _probe_duration(ffprobe, path, 3600 if item.get("kind") in {"background_music", "music"} else MAX_RENDER_SECONDS)
             audio_rows.append((item, path, duration))
         audio_lookup = {item.get("asset_id"): (path, duration)
                         for item, path, duration in audio_rows}
