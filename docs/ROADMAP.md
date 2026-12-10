@@ -77,12 +77,12 @@ The repository scanner and Admin approval workflow are implemented. A separate w
 - [x] Separate AI pre-production worker using configured text providers and optional Skills
 - [x] Validated structured production package: characters, scenes, prompts, voiceover, music and render spec
 - [x] User Site production package viewer and Admin stage visibility
-- [ ] Image generation adapters and character reference asset generation
+- [x] Image generation adapters and character reference asset generation
 - [x] Google Gemini Omni image-to-video adapter and owner-triggered scene clip generation
 - [x] Google Vertex AI Gemini 3.8 TTS narration and per-scene dialogue audio assets\n- [ ] Word-level dialogue alignment, character-specific voices and lip-sync
 - [ ] FFmpeg assembly, captions, audio mix, MP4 export and media QC
 
-The current successful state is preproduction_complete / plan_ready only. It does not mean an MP4 has been rendered.
+A job may progress through preproduction, image generation, scene clip generation and audio generation. A `videos_ready` or `audio_ready` job still does not mean a final edited MP4 has been rendered.
 
 
 ### Character and scene image generation
