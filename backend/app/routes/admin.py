@@ -258,7 +258,7 @@ def review_github_tool(tool_id: str, payload: dict, db: DbSession, admin: Admin,
 def list_tool_execution_jobs(db:DbSession,admin:Admin,limit:int=100):
     from app.models import ToolExecutionJob
     rows=db.scalars(select(ToolExecutionJob).order_by(ToolExecutionJob.created_at.desc()).limit(max(1,min(limit,200)))).all()
-    return [{"id":j.id,"owner_id":j.owner_id,"tool_id":j.tool_id,"status":j.status,
+    return [{"id":j.id,"owner_id":j.owner_id,"tool_id":j.tool_id,"status":j.status,"progress":j.progress,"stage":j.stage,
              "error":j.error_message,"attempt_count":j.attempt_count,"created_at":j.created_at,
              "started_at":j.started_at,"finished_at":j.finished_at} for j in rows]
 
