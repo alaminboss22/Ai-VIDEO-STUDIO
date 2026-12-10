@@ -49,6 +49,7 @@ def claim_one(db: Session):
     return candidate.id
 
 def run_one_tool_job(db: Session):
+    recover_stale_jobs(db)
     job_id = claim_one(db)
     if not job_id:
         return None
