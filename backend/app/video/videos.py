@@ -151,7 +151,7 @@ def run_one_video_clip_job(db: Session):
     except Exception:
         log.exception("video_clip_generation_failed job_id=%s", job.id)
         job.status, job.stage, job.progress = "failed", "video_generation_failed", 100
-        job.error_message = "Video clip generation failed. Check Google Veo model access and retry."
+        job.error_message = "Video clip generation failed. Check the configured Gemini video model access and retry."
         job.finished_at = now_utc()
         action = "video_job.clips_failed"
     db.add(AuditLog(actor_user_id=None, action=action, target_type="video_job",
