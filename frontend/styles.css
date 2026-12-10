@@ -7,3 +7,6 @@
 .queue-button{border:1px solid #62547f;background:#302a3d;color:#e4dcf7;border-radius:9px;padding:8px 10px;font:inherit;font-size:10px;font-weight:600;cursor:pointer;white-space:nowrap}
 .queue-button:disabled{opacity:.55;cursor:wait}
 @media(max-width:640px){.tool-select{max-width:90px;min-width:75px;padding:7px 4px}.queue-button{padding:8px 7px;font-size:9px}}
+
+.model-select{max-width:150px;min-width:112px}
+.send-button:disabled{opacity:.5;cursor:wait}
