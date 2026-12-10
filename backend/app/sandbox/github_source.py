@@ -26,6 +26,8 @@ def fetch_approved_python_source(full_name: str, blob_sha: str, token: str = "")
         raise GithubSourceError("GitHub source is unavailable")
     try:
         payload = response.json()
+        if str(payload.get("sha", "")).lower() != blob_sha.lower():
+            raise ValueError("blob SHA mismatch")
         if payload.get("encoding") != "base64":
             raise ValueError("unexpected encoding")
         size = int(payload.get("size", -1))
