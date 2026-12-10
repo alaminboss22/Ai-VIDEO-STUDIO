@@ -1,6 +1,6 @@
 from datetime import datetime,timezone
 from uuid import uuid4
-from sqlalchemy import DateTime,ForeignKey,String,Text,UniqueConstraint
+from sqlalchemy import Boolean,DateTime,ForeignKey,Integer,String,Text,UniqueConstraint,JSON
 from sqlalchemy.orm import Mapped,mapped_column
 from app.database import Base
 def now_utc(): return datetime.now(timezone.utc)
@@ -11,6 +11,8 @@ class User(Base):
     email:Mapped[str]=mapped_column(String(320),unique=True,index=True)
     password_hash:Mapped[str]=mapped_column(String(255))
     display_name:Mapped[str]=mapped_column(String(80))
+    role:Mapped[str]=mapped_column(String(20),default="user",index=True)
+    is_active:Mapped[bool]=mapped_column(Boolean,default=True)
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
 class UserSession(Base):
     __tablename__="user_sessions"
@@ -43,4 +45,36 @@ class Message(Base):
     conversation_id:Mapped[str]=mapped_column(ForeignKey("conversations.id",ondelete="CASCADE"),index=True)
     role:Mapped[str]=mapped_column(String(20))
     content:Mapped[str]=mapped_column(Text)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
+class ApiProvider(Base):
+    __tablename__="api_providers"
+    id:Mapped[str]=mapped_column(String(36),primary_key=True,default=new_id)
+    provider:Mapped[str]=mapped_column(String(40),unique=True,index=True)
+    display_name:Mapped[str]=mapped_column(String(80))
+    api_key_encrypted:Mapped[str|None]=mapped_column(Text,nullable=True)
+    api_key_masked:Mapped[str|None]=mapped_column(String(40),nullable=True)
+    base_url:Mapped[str|None]=mapped_column(String(500),nullable=True)
+    enabled:Mapped[bool]=mapped_column(Boolean,default=False)
+    settings_json:Mapped[dict]=mapped_column(JSON,default=dict)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
+    updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc,onupdate=now_utc)
+class VideoJob(Base):
+    __tablename__="video_jobs"
+    id:Mapped[str]=mapped_column(String(36),primary_key=True,default=new_id)
+    owner_id:Mapped[str]=mapped_column(ForeignKey("users.id",ondelete="CASCADE"),index=True)
+    project_id:Mapped[str|None]=mapped_column(ForeignKey("projects.id",ondelete="SET NULL"),nullable=True,index=True)
+    status:Mapped[str]=mapped_column(String(32),default="queued",index=True)
+    progress:Mapped[int]=mapped_column(Integer,default=0)
+    prompt:Mapped[str]=mapped_column(Text,default="")
+    output_url:Mapped[str|None]=mapped_column(String(1000),nullable=True)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
+    updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc,onupdate=now_utc)
+class AuditLog(Base):
+    __tablename__="audit_logs"
+    id:Mapped[str]=mapped_column(String(36),primary_key=True,default=new_id)
+    actor_user_id:Mapped[str|None]=mapped_column(ForeignKey("users.id",ondelete="SET NULL"),nullable=True,index=True)
+    action:Mapped[str]=mapped_column(String(100),index=True)
+    target_type:Mapped[str]=mapped_column(String(60))
+    target_id:Mapped[str]=mapped_column(String(100))
+    details_json:Mapped[dict]=mapped_column(JSON,default=dict)
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now_utc)
