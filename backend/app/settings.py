@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     worker_poll_seconds:float=2.0
     google_cloud_project:str=""
     google_cloud_location:str="global"
+    forced_alignment_enabled:bool=False
+    forced_alignment_language:str="en"
     upload_dir:str="./storage/uploads"
     max_upload_mb:int=30
     cors_origins:list[str]=["http://127.0.0.1:8080","http://localhost:8080"]

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models import VideoJob, ApiProvider, AiModel, MediaAsset, UsageLog, AuditLog, now_utc
 from app.settings import settings
 from app.video.audio_generation import generate_speech, VOICE_NAMES
+from app.video.forced_alignment import align_wav_transcript
 
 log = logging.getLogger("video-audio")
 MAX_AUDIO_SCENES = 8
@@ -113,12 +114,16 @@ def _store_audio(db: Session, job: VideoJob, raw: bytes, task: dict):
     db.flush()
     entry = {"asset_id": asset.id, "url": f"/api/files/{asset.id}/audio", "filename": filename,
         "mime_type": "audio/wav", "size_bytes": len(raw), "kind": kind, "index": index}
+    duration = _audio_duration(raw)
+    estimated = _estimate_word_timings(task["text"], duration)
+    aligned = align_wav_transcript(raw, task["text"], settings.forced_alignment_language,
+        enabled=settings.forced_alignment_enabled)
+    entry.update({"transcript": task["text"], "duration_seconds": round(duration, 3),
+        "word_timings": aligned or estimated,
+        "timing_type": "forced_alignment" if aligned else "estimated_duration_weighted"})
     if kind != "voiceover":
-        duration = _audio_duration(raw)
         entry.update({"line_index": task["line_index"], "speaker": task["speaker"],
-            "voice": task["voice"], "transcript": task["text"], "duration_seconds": round(duration, 3),
-            "word_timings": _estimate_word_timings(task["text"], duration),
-            "timing_type": "estimated_duration_weighted", "lip_sync_status": "timing_prepared_not_rendered"})
+            "voice": task["voice"], "lip_sync_status": "timing_prepared_not_rendered"})
     return entry
 
 
@@ -177,10 +182,15 @@ def run_one_audio_job(db: Session):
                 model.model_key, task["text"], voice=task["voice"], style=task["style"])
             generated.append(_store_audio(db, job, raw, task))
             plan["generated_assets"] = generated
-            plan["lip_sync_package"] = {"status": "timing_prepared_not_rendered",
-                "timing_type": "estimated_duration_weighted",
+            speech_assets = [a for a in generated if a.get("kind") in {"voiceover", "scene_dialogue_line"}]
+            timing_types = {a.get("timing_type", "estimated_duration_weighted") for a in speech_assets}
+            package_timing = next(iter(timing_types)) if len(timing_types) == 1 else "mixed"
+            plan["lip_sync_package"] = {"status": "word_timing_prepared_not_animated",
+                "timing_type": package_timing,
+                "forced_alignment_enabled": settings.forced_alignment_enabled,
                 "dialogue_assets": [{"asset_id": a["asset_id"], "scene_index": a["index"],
                     "line_index": a.get("line_index"), "speaker": a.get("speaker"),
+                    "timing_type": a.get("timing_type", "estimated_duration_weighted"),
                     "word_timings": a.get("word_timings", [])}
                     for a in generated if a.get("kind") == "scene_dialogue_line"]}
             job.plan_json = plan
