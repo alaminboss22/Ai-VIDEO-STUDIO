@@ -1,0 +1,3 @@
+# Optional only: CPU forced alignment for generated TTS audio.
+# Install on a dedicated Linux video worker, not on a low-memory phone/API host.
+whisperx>=3.3,<4
