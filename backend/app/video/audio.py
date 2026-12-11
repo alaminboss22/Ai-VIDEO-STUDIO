@@ -116,8 +116,8 @@ def _store_audio(db: Session, job: VideoJob, raw: bytes, task: dict):
         "mime_type": "audio/wav", "size_bytes": len(raw), "kind": kind, "index": index}
     duration = _audio_duration(raw)
     estimated = _estimate_word_timings(task["text"], duration)
-    aligned = align_wav_transcript(raw, task["text"], settings.forced_alignment_language)
-        if settings.forced_alignment_enabled else None
+    aligned = align_wav_transcript(raw, task["text"], settings.forced_alignment_language,
+        enabled=settings.forced_alignment_enabled)
     entry.update({"transcript": task["text"], "duration_seconds": round(duration, 3),
         "word_timings": aligned or estimated,
         "timing_type": "forced_alignment" if aligned else "estimated_duration_weighted"})
