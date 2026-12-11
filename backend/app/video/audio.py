@@ -188,7 +188,7 @@ def run_one_audio_job(db: Session):
             speech_assets = [a for a in generated if a.get("kind") in {"voiceover", "scene_dialogue_line"}]
             timing_types = {a.get("timing_type", "estimated_duration_weighted") for a in speech_assets}
             package_timing = next(iter(timing_types)) if len(timing_types) == 1 else "mixed"
-            plan["lip_sync_package"] = {"status": "word_timing_prepared_not_animated",
+            plan["lip_sync_package"] = {"status": "viseme_events_prepared_not_animated",
                 "timing_type": package_timing,
                 "forced_alignment_enabled": settings.forced_alignment_enabled,
                 "dialogue_assets": [{"asset_id": a["asset_id"], "scene_index": a["index"],
