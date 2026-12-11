@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.models import VideoJob, MediaAsset, AuditLog, UsageLog, now_utc
 from app.settings import settings
 from app.video.subtitles import build_subtitle_cues, render_srt, render_vtt
+from app.video.mouth_animation import build_mouth_overlay_specs
 
 log = logging.getLogger("video-render")
 MAX_RENDER_CLIPS = 6
@@ -124,6 +125,9 @@ def render_video_job(db: Session):
             video_rows.append((item, path, _probe_duration(ffprobe, path)))
         scene_durations = [row[2] for row in video_rows]
         total_video = sum(scene_durations)
+        mouth_specs = build_mouth_overlay_specs(
+            assets, scene_durations, plan.get("character_mouth_rigs") or []
+        )[:400]
         if total_video > MAX_RENDER_SECONDS:
             raise RenderError("The assembled video exceeds the 180-second render limit.")
 
@@ -161,6 +165,16 @@ def render_video_job(db: Session):
                     inputs += ["-i", str(path)]
                 audio_input_indices[item.get("asset_id")] = len(video_rows) + len(audio_input_indices)
 
+            mouth_input_indices = []
+            for spec in mouth_specs:
+                sprite = db.scalar(select(MediaAsset).where(
+                    MediaAsset.id == spec["asset_id"], MediaAsset.owner_id == job.owner_id))
+                if not sprite or sprite.mime_type != "image/png":
+                    raise RenderError("A configured character mouth sprite is missing or invalid.")
+                sprite_path = _asset_path(root, sprite)
+                mouth_input_indices.append(len(video_rows) + len(audio_rows) + len(mouth_input_indices))
+                inputs += ["-loop", "1", "-framerate", "30", "-i", str(sprite_path)]
+
             subtitle_input_index = None
             if srt_text:
                 subtitle_path = temp / "captions.srt"
@@ -179,6 +193,20 @@ def render_video_job(db: Session):
                 video_labels.append(f"[{label}]")
             filters.append("".join(video_labels) +
                            f"concat=n={len(video_labels)}:v=1:a=0[vout]")
+            final_video_label = "vout"
+            for position, (spec, input_index) in enumerate(zip(mouth_specs, mouth_input_indices)):
+                sprite_label = f"mouthsrc{position}"
+                output_label = f"mouthout{position}"
+                sprite_width = max(2, int(width * spec["width"]))
+                sprite_height = max(2, int(height * spec["height"]))
+                filters.append(f"[{input_index}:v:0]scale={sprite_width}:{sprite_height},format=rgba[{sprite_label}]")
+                start, end = spec["start"], spec["end"]
+                x, y = int(width * spec["x"]), int(height * spec["y"])
+                filters.append(
+                    f"[{final_video_label}][{sprite_label}]overlay=x={x}:y={y}:"
+                    f"eof_action=pass:enable='between(t\\,{start:.3f}\\,{end:.3f})'[{output_label}]"
+                )
+                final_video_label = output_label
 
             audio_labels = []
             voiceover = next((item for item, _path, _duration in audio_rows
@@ -218,7 +246,7 @@ def render_video_job(db: Session):
                 audio_map = "[aout]"
 
             command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", *inputs,
-                "-filter_complex", ";".join(filters), "-map", "[vout]", "-map", audio_map]
+                "-filter_complex", ";".join(filters), "-map", f"[{final_video_label}]", "-map", audio_map]
             if subtitle_input_index is not None:
                 command += ["-map", f"{subtitle_input_index}:s:0", "-c:s", "mov_text"]
             command += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
