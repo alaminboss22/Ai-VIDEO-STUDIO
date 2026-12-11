@@ -316,6 +316,57 @@ def list_user_tool_jobs(db:DbSession,user:CurrentUser):
              "created_at":job.created_at,"started_at":job.started_at,"finished_at":job.finished_at}
             for job,tool in rows]
 
+
+
+class MouthRigConfig(BaseModel):
+    speaker: str = Field(min_length=1, max_length=80)
+    sprite_asset_ids: dict[str, str] = Field(min_length=1, max_length=12)
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    width: float = Field(gt=0, le=1)
+    height: float = Field(gt=0, le=1)
+
+
+@router.post("/video-jobs/{job_id}/mouth-rig", status_code=200)
+def configure_character_mouth_rig(job_id: str, payload: MouthRigConfig,
+                                  db: DbSession, user: CurrentUser, _csrf: CsrfSession):
+    job = db.scalar(select(VideoJob).where(VideoJob.id == job_id, VideoJob.owner_id == user.id))
+    if not job or not isinstance(job.plan_json, dict):
+        raise HTTPException(404, detail="Video job not found")
+    if job.status not in {"videos_ready", "audio_ready", "rendered", "failed"}:
+        raise HTTPException(409, detail="Scene video clips must be ready before configuring a mouth rig")
+    if job.status == "failed" and job.stage != "render_failed":
+        raise HTTPException(409, detail="Wait until the current production stage finishes")
+    allowed = {"sil", "bmp", "fv", "tdn", "kg", "sz", "r", "open", "wide",
+               "round", "th", "sh_ch_j"}
+    if not payload.speaker.strip() or any(key not in allowed for key in payload.sprite_asset_ids):
+        raise HTTPException(422, detail="Unsupported speaker or viseme sprite key")
+    if payload.x + payload.width > 1 or payload.y + payload.height > 1:
+        raise HTTPException(422, detail="Mouth rig must fit inside normalized video bounds")
+    if len(payload.sprite_asset_ids) > 12:
+        raise HTTPException(422, detail="A mouth rig can contain at most 12 sprite images")
+    sprites = {}
+    for viseme, asset_id in payload.sprite_asset_ids.items():
+        asset = db.scalar(select(MediaAsset).where(
+            MediaAsset.id == asset_id, MediaAsset.owner_id == user.id))
+        if not asset or asset.mime_type != "image/png" or asset.size_bytes > 2 * 1024 * 1024:
+            raise HTTPException(422, detail="Each viseme must reference an owned PNG image under 2 MB")
+        sprites[viseme] = asset.id
+    plan = dict(job.plan_json)
+    rigs = dict(plan.get("character_mouth_rigs") or {})
+    rigs[payload.speaker.strip()] = {
+        "sprite_asset_ids": sprites, "x": payload.x, "y": payload.y,
+        "width": payload.width, "height": payload.height,
+    }
+    plan["character_mouth_rigs"] = rigs
+    job.plan_json = plan
+    db.add(AuditLog(actor_user_id=user.id, action="video_job.mouth_rig_configured",
+        target_type="video_job", target_id=job.id,
+        details_json={"speaker": payload.speaker.strip(), "viseme_count": len(sprites)}))
+    db.commit()
+    return {"ok": True, "job_id": job.id, "speaker": payload.speaker.strip(),
+            "visemes_configured": sorted(sprites)}
+
 class SoundtrackAttach(BaseModel):
     asset_id: str = Field(min_length=36,max_length=36)
 
