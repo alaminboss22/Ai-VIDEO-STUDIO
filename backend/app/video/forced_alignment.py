@@ -32,9 +32,9 @@ def _load_model(language: str, device: str = "cpu"):
     return _MODEL_CACHE[key]
 
 
-def align_wav_transcript(raw_wav: bytes, transcript: str, language: str = "en"):
+def align_wav_transcript(raw_wav: bytes, transcript: str, language: str = "en", enabled: bool = False):
     """Return acoustic word timings or None; never silently label estimates as aligned."""
-    if os.getenv("ENABLE_FORCED_ALIGNMENT", "false").lower() not in {"1", "true", "yes"}:
+    if not enabled:
         return None
     language = (language or "en").strip().lower()
     if not language.isalpha() or len(language) not in {2, 3}:
