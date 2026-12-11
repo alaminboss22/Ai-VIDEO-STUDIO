@@ -182,10 +182,15 @@ def run_one_audio_job(db: Session):
                 model.model_key, task["text"], voice=task["voice"], style=task["style"])
             generated.append(_store_audio(db, job, raw, task))
             plan["generated_assets"] = generated
-            plan["lip_sync_package"] = {"status": "timing_prepared_not_rendered",
-                "timing_type": "forced_alignment" if settings.forced_alignment_enabled and all(a.get("timing_type") == "forced_alignment" for a in generated if a.get("kind") == "scene_dialogue_line") else "estimated_duration_weighted",
+            speech_assets = [a for a in generated if a.get("kind") in {"voiceover", "scene_dialogue_line"}]
+            timing_types = {a.get("timing_type", "estimated_duration_weighted") for a in speech_assets}
+            package_timing = next(iter(timing_types)) if len(timing_types) == 1 else "mixed"
+            plan["lip_sync_package"] = {"status": "word_timing_prepared_not_animated",
+                "timing_type": package_timing,
+                "forced_alignment_enabled": settings.forced_alignment_enabled,
                 "dialogue_assets": [{"asset_id": a["asset_id"], "scene_index": a["index"],
                     "line_index": a.get("line_index"), "speaker": a.get("speaker"),
+                    "timing_type": a.get("timing_type", "estimated_duration_weighted"),
                     "word_timings": a.get("word_timings", [])}
                     for a in generated if a.get("kind") == "scene_dialogue_line"]}
             job.plan_json = plan
