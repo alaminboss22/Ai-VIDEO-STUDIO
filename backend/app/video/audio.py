@@ -10,6 +10,7 @@ from app.models import VideoJob, ApiProvider, AiModel, MediaAsset, UsageLog, Aud
 from app.settings import settings
 from app.video.audio_generation import generate_speech, VOICE_NAMES
 from app.video.forced_alignment import align_wav_transcript
+from app.video.visemes import build_viseme_events
 
 log = logging.getLogger("video-audio")
 MAX_AUDIO_SCENES = 8
@@ -122,8 +123,10 @@ def _store_audio(db: Session, job: VideoJob, raw: bytes, task: dict):
         "word_timings": aligned or estimated,
         "timing_type": "forced_alignment" if aligned else "estimated_duration_weighted"})
     if kind != "voiceover":
+        viseme_events = build_viseme_events(entry["word_timings"], task["speaker"])
         entry.update({"line_index": task["line_index"], "speaker": task["speaker"],
-            "voice": task["voice"], "lip_sync_status": "timing_prepared_not_rendered"})
+            "voice": task["voice"], "lip_sync_status": "viseme_events_prepared_not_animated",
+            "viseme_events": viseme_events})
     return entry
 
 
@@ -191,8 +194,11 @@ def run_one_audio_job(db: Session):
                 "dialogue_assets": [{"asset_id": a["asset_id"], "scene_index": a["index"],
                     "line_index": a.get("line_index"), "speaker": a.get("speaker"),
                     "timing_type": a.get("timing_type", "estimated_duration_weighted"),
-                    "word_timings": a.get("word_timings", [])}
-                    for a in generated if a.get("kind") == "scene_dialogue_line"]}
+                    "word_timings": a.get("word_timings", []),
+                    "viseme_events": a.get("viseme_events", [])}
+                    for a in generated if a.get("kind") == "scene_dialogue_line"],
+                "viseme_timing_type": "estimated_grapheme_from_word_timing",
+                "animation_status": "events_prepared_not_rendered"}
             job.plan_json = plan
             db.commit()
         job.status, job.stage, job.progress = "audio_ready", "character_voice_and_timing_ready", 100
