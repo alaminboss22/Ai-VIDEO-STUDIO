@@ -202,3 +202,18 @@ This renderer does not synthesize background music from the plan's text-only `mu
 The video renderer builds SRT and WebVTT sidecar assets from speech transcripts and the timing metadata attached to generated voice assets. Scene dialogue cues are offset by the ordered scene video durations; narration cues begin at the start of the timeline. When cues exist, the renderer muxes a selectable `mov_text` subtitle track into the final MP4 and saves downloadable SRT/VTT files in the user's private media storage.
 
 **Timing limitation:** Current TTS audio does not return acoustic word alignment in this implementation. Captions therefore use duration-weighted estimated word timings, clearly tagged `estimated_duration_weighted`. They are not forced alignment and should not be treated as frame-accurate. Actual phoneme/viseme-driven character mouth animation is not implemented by this subtitle phase.
+
+
+## Optional acoustic word-level forced alignment
+
+Generated TTS now supports optional WhisperX alignment against the known transcript. On success, word timestamps are marked `forced_alignment`; when the optional dependency/model is missing, unsupported, or fails, the worker keeps the clearly labelled duration-weighted estimate. This fallback does not fail otherwise valid TTS jobs.
+
+On a dedicated Linux video worker with sufficient RAM and disk, install the optional package set from the backend directory:
+
+```bash
+pip install -r requirements-alignment.txt
+```
+
+Set `FORCED_ALIGNMENT_ENABLED=true` and `FORCED_ALIGNMENT_LANGUAGE=en` in the protected video-worker environment file. The first alignment may download the WhisperX acoustic alignment model; pre-cache the model before production and consider setting Hugging Face offline mode after the cache is ready. Alignment runs on CPU and model instances are cached in worker memory. Keep it disabled on low-memory Android/Termux devices and on the public API host. Do not add this optional dependency to the normal API requirements.
+
+This stage provides word-level acoustic timestamps, not phoneme timestamps or rendered character mouth animation. Viseme/phoneme mapping and compositing are separate later work.
